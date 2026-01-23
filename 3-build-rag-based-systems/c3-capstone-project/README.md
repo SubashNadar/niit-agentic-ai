@@ -150,7 +150,7 @@ Choose from any of the provided **Course-3 RAG scenarios**.
 - [TechDocs Pro](TechDocs%20Pro)  
 - [PolicyBot](PolicyBot)  
 - [FinDoc Analyzer](FinDoc%20Analyzer)  
-- [Codebase Intelligence & Documentation System](Codebase%20Intelligence%20&%20Documentation%20System)
+- [CodebaseGPT](Codebase%20Intelligence%20&%20Documentation%20System)
 
 Each scenario includes:
 - Problem statement  
