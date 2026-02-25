@@ -148,8 +148,6 @@ Choose from any of the provided **Course-3 RAG scenarios**.
 - [LegalDoc Navigator](LegalDoc%20Navigator)  
 - [ResearchHub](ResearchHub)  
 - [TechDocs Pro](TechDocs%20Pro)  
-- [PolicyBot](PolicyBot)  
-- [FinDoc Analyzer](FinDoc%20Analyzer)  
 - [CodebaseGPT](Codebase%20Intelligence%20&%20Documentation%20System)
 
 Each scenario includes:
