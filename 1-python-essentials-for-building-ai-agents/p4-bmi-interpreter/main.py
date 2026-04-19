@@ -7,13 +7,10 @@ def main():
             print("Height must be greater than 0.")
             return
 
-        # Convert cm to meters
         height = height_cm / 100
 
-        # BMI calculation
         bmi = weight / (height ** 2)
 
-        # Classification
         if bmi < 18.5:
             category = "Underweight"
         elif bmi < 25:
