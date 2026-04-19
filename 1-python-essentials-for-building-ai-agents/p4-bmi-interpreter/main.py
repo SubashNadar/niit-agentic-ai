@@ -1,13 +1,11 @@
 def main():
     try:
         weight = float(input("Enter weight (in kg): "))
-        height_cm = float(input("Enter height (in cm): "))
+        height = float(input("Enter height (in m): "))
 
-        if height_cm <= 0:
+        if height <= 0:
             print("Height must be greater than 0.")
             return
-
-        height = height_cm / 100
 
         bmi = weight / (height ** 2)
 
