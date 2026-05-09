@@ -1,0 +1,3 @@
+========== SALES SUMMARY ==========
+Total Valid Transactions: 4
+Total Sales Amount: ₹4451.5
