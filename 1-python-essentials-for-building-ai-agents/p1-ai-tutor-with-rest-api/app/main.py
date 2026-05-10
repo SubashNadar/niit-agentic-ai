@@ -106,7 +106,9 @@ async def home():
 @app.post(
     "/explain",
     response_model=TutorResponse,
-    tags=["Gemini Cloud"]
+    tags=["Gemini Cloud"],
+    summary="Explain a topic using the cloud model",
+    description="Return a concise, level-appropriate explanation for the requested topic using the configured cloud model (Gemini)."
 )
 @limiter.limit("3/minute")
 async def explain(
@@ -140,7 +142,9 @@ async def explain(
 @app.post(
     "/personalize",
     response_model=TutorResponse,
-    tags=["Ollama Local"]
+    tags=["Ollama Local"],
+    summary="Personalize an explanation using the local model",
+    description="Generate a personalized and friendly explanation using the configured local model (Ollama)."
 )
 @limiter.limit("3/minute")
 async def personalize(
@@ -170,7 +174,12 @@ async def personalize(
 
 # ---------------- STREAMING ---------------- #
 
-@app.post("/explain/stream")
+@app.post(
+    "/explain/stream",
+    tags=["Streaming"],
+    summary="Stream an explanation token-by-token",
+    description="Stream an explanation for the requested topic from the local model as a Server-Sent Events (SSE) stream."
+)
 @limiter.limit("3/minute")
 async def stream_explanation(
     request: Request,
@@ -178,16 +187,21 @@ async def stream_explanation(
 ):
 
     async def event_generator():
+        try:
+            explanation = get_local_explanation(
+                body.topic
+            )
 
-        explanation = get_local_explanation(
-            body.topic
-        )
+            for word in explanation.split():
+                yield f"data: {word}\n\n"
+                await asyncio.sleep(0.1)
 
-        for word in explanation.split():
-
-            yield f"data: {word}\n\n"
-
-            await asyncio.sleep(0.1)
+        except Exception as e:
+            # Convert any internal failure into a clear HTTP error for clients
+            raise HTTPException(
+                status_code=500,
+                detail=f"Failed to generate streaming explanation: {str(e)}"
+            )
 
     return EventSourceResponse(
         event_generator()
