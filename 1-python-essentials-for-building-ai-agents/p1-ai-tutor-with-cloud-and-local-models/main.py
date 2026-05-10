@@ -102,7 +102,7 @@ def get_local_personalization(
         response = requests.post(
             "http://localhost:11434/api/generate",
             json={
-                "model": "minimax-m2:cloud",
+                "model": "llama3.1:8b",
                 "prompt": prompt,
                 "stream": False
             },
