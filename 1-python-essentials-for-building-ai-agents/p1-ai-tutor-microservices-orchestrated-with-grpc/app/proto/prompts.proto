@@ -1,9 +1,19 @@
-// complete the code
 syntax = "proto3";
 
 package prompts;
 
-// Service definition for Prompt Manager
-// This service manages system prompts for different AI tasks
+// Service definition for managing system prompts
+service PromptManager {
+  rpc GetPrompt (PromptRequest) returns (PromptResponse);
+}
 
+// Request message containing the target concept
+message PromptRequest {
+  string concept = 1;
+}
 
+// Response message containing the tailored prompts
+message PromptResponse {
+  string system_prompt = 1;
+  string user_prompt = 2;
+}

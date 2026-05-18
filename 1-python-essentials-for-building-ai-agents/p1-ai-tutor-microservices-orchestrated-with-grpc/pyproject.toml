@@ -17,4 +17,5 @@ dependencies = [
     "grpcio>=1.68.1",
     "grpcio-tools>=1.68.1",
     "requests>=2.31.0",
+    "google-genai>=2.4.0",
 ]

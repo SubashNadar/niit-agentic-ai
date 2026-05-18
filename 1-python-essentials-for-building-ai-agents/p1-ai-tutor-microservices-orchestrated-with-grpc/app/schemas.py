@@ -5,6 +5,9 @@ Pydantic models for AI Tutor API request/response schemas.
 from pydantic import BaseModel, Field
 
 
+class ExplainRequest(BaseModel):
+    concept: str
+    
 class ConceptRequest(BaseModel):
     """Request model: User sends a concept to explain"""
     concept: str = Field(..., description="Agentic AI concept to explain", min_length=1)

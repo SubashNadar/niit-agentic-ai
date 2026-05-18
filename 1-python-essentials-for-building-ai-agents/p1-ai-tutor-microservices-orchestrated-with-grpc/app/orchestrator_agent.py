@@ -1,118 +1,85 @@
-"""
-Orchestrator Agent - Central Coordination Hub
+import os
+import grpc
+from dotenv import load_dotenv
+# 1. Import the official Google GenAI library
+from google import genai
+from google.genai import types
 
-Coordinates all AI services:
-- Prompt Manager (gRPC)
-- Ollama Service (gRPC)
-- Gemini API (HTTP)
-"""
+from app.proto import prompts_pb2, prompts_pb2_grpc
+from app.proto import ollama_service_pb2, ollama_service_pb2_grpc
 
-import logging
-from typing import Dict, Any, Optional
-from openai import OpenAI
-
-logger = logging.getLogger(__name__)
-
+load_dotenv()
 
 class OrchestratorAgent:
-    """Coordinates all AI services and manages workflow."""
-    
-    def __init__(
-        self,
-        prompt_manager_address: str = "localhost:50051",
-        ollama_service_address: str = "localhost:50052",
-        gemini_client: Optional[OpenAI] = None,
-        gemini_model: str = "gemini-2.0-flash",
-        ollama_model: str = "gemma3:270m"
-    ):
-        """Initialize connections to all services."""
-        logger.info("Initializing Orchestrator Agent")
+    def __init__(self):
+        self.prompt_channel = grpc.insecure_channel('localhost:50051')
+        self.prompt_stub = prompts_pb2_grpc.PromptManagerStub(self.prompt_channel)
         
-        # Write code to Connect to services
+        self.ollama_channel = grpc.insecure_channel('localhost:50052')
+        self.ollama_stub = ollama_service_pb2_grpc.OllamaServiceStub(self.ollama_channel)
         
-        # Once connected, log success messages
-        logger.info(f"Connected to Prompt Manager: {prompt_manager_address}")
-        logger.info(f"Connected to Ollama Service: {ollama_service_address}")
-    
-    def get_system_prompt(self, prompt_type: str = "personalize") -> str:
-        """Fetch system prompt from Prompt Manager."""
-        # Implement gRPC call to fetch prompt
-       
-        # Handle gRPC errors
-        # Remove the below line and implement the method logic
-        pass
-    
-    def call_gemini(self, user_query: str) -> Dict[str, Any]:
-        """Call Gemini API."""
-        result = {
-            "model": self.gemini_model,
-            "explanation": "",
-            "success": False,
-            "error_message": ""
-        }
+        # 2. Initialize the official GenAI Client using your API key
+        self.gemini_key = os.getenv("GEMINI_API_KEY")
+        self.client = genai.Client(api_key=self.gemini_key) if self.gemini_key else None
         
-        if not self.gemini_client:
-            result["error_message"] = "Gemini client not configured"
-            return result
-        
+        # Use gemini-2.5-flash as the standard, stable model
+        self.gemini_model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+
+    def get_system_prompt(self, concept: str):
+        request = prompts_pb2.PromptRequest(concept=concept)
+        return self.prompt_stub.GetPrompt(request)
+
+    def call_ollama(self, system_prompt: str, user_prompt: str) -> str:
+        request = ollama_service_pb2.OllamaRequest(
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            model_name="minimax-m2:cloud"
+        )
+        response = self.ollama_stub.GenerateExplanation(request)
+        return response.explanation
+
+    def call_gemini(self, system_prompt: str, user_prompt: str) -> str:
+        if not self.client:
+            return "Gemini API key is missing. Verify your configuration values inside the local .env."
+            
+        # 3. Call the direct Google API endpoint with system instructions
+        response = self.client.models.generate_content(
+            model=self.gemini_model,
+            contents=user_prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=system_prompt,
+                temperature=0.7,
+            ),
+        )
+        return response.text
+
+    def orchestrate_dual_explanation(self, concept: str) -> dict:
         try:
-            logger.info("Calling Gemini API")
-            messages = [{"role": "user", "content": user_query}]
-            response = self.gemini_client.chat.completions.create(
-                model=self.gemini_model,
-                messages=messages
-            )
-            result["explanation"] = response.choices[0].message.content
-            result["success"] = True
-            logger.info("Gemini response received")
+            prompts = self.get_system_prompt(concept)
+            sys_p, usr_p = prompts.system_prompt, prompts.user_prompt
         except Exception as e:
-            result["error_message"] = str(e)
-            logger.error(f"Gemini error: {e}")
-        
-        return result
-    
-    # Implement call_ollama method
-    def call_ollama(self, prompt: str) -> Dict[str, Any]:
-        """Call Ollama Service via gRPC."""
-        result = {
-            "model": self.ollama_model,
-            "explanation": "",
-            "success": False,
-            "error_message": ""
+            sys_p, usr_p = f"Explain {concept}", f"Provide information on {concept}"
+
+        gemini_result = {"model": self.gemini_model, "explanation": "", "success": False, "error_message": ""}
+        try:
+            gemini_result["explanation"] = self.call_gemini(sys_p, usr_p)
+            gemini_result["success"] = True
+        except Exception as e:
+            gemini_result["error_message"] = str(e)
+
+        ollama_result = {"model": "gemma3:270m", "explanation": "", "success": False, "error_message": ""}
+        try:
+            ollama_result["explanation"] = self.call_ollama(sys_p, usr_p)
+            ollama_result["success"] = True
+        except Exception as e:
+            ollama_result["error_message"] = str(e)
+
+        return {
+            "concept": concept,
+            "gemini_response": gemini_result,
+            "ollama_response": ollama_result
         }
-        # Implement gRPC call to Ollama Service
-                
-        # Return suceess or failure result dict
-          
-        # Handle gRPC errors    
-             
-        return result
-    
-    def orchestrate_dual_explanation(self, concept: str) -> Dict[str, Any]:
-        """
-        Coordinate both Gemini and Ollama for dual response.
-        
-        Steps:
-        1. Get system prompt
-        2. Call Gemini
-        3. Call Ollama
-        4. Return combined results
-        """
-        logger.info(f"Processing dual explanation: {concept}")
-        
-        # Get system prompt
-      
-        # Construct user query
-                
-        # Call both models
-      
-        
-        logger.info(f"Dual explanation completed for concept: {concept}")
-        
-        # return combined results
-      
-    
+
     def close(self):
-        """Close all gRPC connections."""
-        logger.info("Closing Orchestrator connections")
-        # Close gRPC channels if open
+        self.prompt_channel.close()
+        self.ollama_channel.close()

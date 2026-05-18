@@ -161,7 +161,7 @@ Response:
     "error_message": ""
   },
   "ollama_response": {
-    "model": "gemma3:270m",
+    "model": "minimax-m2:cloud",
     "explanation": "...",
     "success": true,
     "error_message": ""

@@ -1,18 +1,20 @@
-// complete the code
-
 syntax = "proto3";
 
 package ollama;
 
-// Ollama AI Inference Service
+// Service definition for local Ollama LLM interaction
+service OllamaService {
+  rpc GenerateExplanation (OllamaRequest) returns (OllamaResponse);
+}
 
+// Request payload matching what our LLM expects
+message OllamaRequest {
+  string system_prompt = 1;
+  string user_prompt = 2;
+  string model_name = 3;
+}
 
-// Request for AI inference
-
-
-// Response from AI inference
-
-
-
-
-
+// Response containing the markdown explanation text
+message OllamaResponse {
+  string explanation = 1;
+}
