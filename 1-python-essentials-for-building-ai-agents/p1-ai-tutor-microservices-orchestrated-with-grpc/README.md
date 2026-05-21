@@ -175,3 +175,7 @@ Open in browser:
 ```
 http://localhost:8000/docs
 ```
+
+uv run python -m app.server.ollama_server
+uv run python -m app.server.prompt_manager_server
+uv run uvicorn app.main:app --reload --port 8000

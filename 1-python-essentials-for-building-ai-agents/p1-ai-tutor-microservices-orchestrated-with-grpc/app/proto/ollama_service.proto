@@ -17,4 +17,6 @@ message OllamaRequest {
 // Response containing the markdown explanation text
 message OllamaResponse {
   string explanation = 1;
+  bool   success      = 2;   
+  string error_message = 3;
 }

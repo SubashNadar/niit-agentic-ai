@@ -24,7 +24,7 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x1e\x61pp/proto/ollama_service.proto\x12\x06ollama\"O\n\rOllamaRequest\x12\x15\n\rsystem_prompt\x18\x01 \x01(\t\x12\x13\n\x0buser_prompt\x18\x02 \x01(\t\x12\x12\n\nmodel_name\x18\x03 \x01(\t\"%\n\x0eOllamaResponse\x12\x13\n\x0b\x65xplanation\x18\x01 \x01(\t2U\n\rOllamaService\x12\x44\n\x13GenerateExplanation\x12\x15.ollama.OllamaRequest\x1a\x16.ollama.OllamaResponseb\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x1e\x61pp/proto/ollama_service.proto\x12\x06ollama\"O\n\rOllamaRequest\x12\x15\n\rsystem_prompt\x18\x01 \x01(\t\x12\x13\n\x0buser_prompt\x18\x02 \x01(\t\x12\x12\n\nmodel_name\x18\x03 \x01(\t\"M\n\x0eOllamaResponse\x12\x13\n\x0b\x65xplanation\x18\x01 \x01(\t\x12\x0f\n\x07success\x18\x02 \x01(\x08\x12\x15\n\rerror_message\x18\x03 \x01(\t2U\n\rOllamaService\x12\x44\n\x13GenerateExplanation\x12\x15.ollama.OllamaRequest\x1a\x16.ollama.OllamaResponseb\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -34,7 +34,7 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_OLLAMAREQUEST']._serialized_start=42
   _globals['_OLLAMAREQUEST']._serialized_end=121
   _globals['_OLLAMARESPONSE']._serialized_start=123
-  _globals['_OLLAMARESPONSE']._serialized_end=160
-  _globals['_OLLAMASERVICE']._serialized_start=162
-  _globals['_OLLAMASERVICE']._serialized_end=247
+  _globals['_OLLAMARESPONSE']._serialized_end=200
+  _globals['_OLLAMASERVICE']._serialized_start=202
+  _globals['_OLLAMASERVICE']._serialized_end=287
 # @@protoc_insertion_point(module_scope)
