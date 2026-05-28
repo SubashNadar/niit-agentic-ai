@@ -1,0 +1,26 @@
+[MASTER]
+ignore=venv,.venv,.git
+jobs=1
+
+[MESSAGES CONTROL]
+# Disable noisy checks that are common in small projects or when using FastAPI/Pydantic
+disable=
+    missing-module-docstring,
+    missing-class-docstring,
+    missing-function-docstring,
+    too-few-public-methods,
+    too-many-arguments,
+    too-many-locals,
+    invalid-name,
+    duplicate-code
+
+[FORMAT]
+max-line-length=100
+
+[TYPECHECK]
+# sometimes used with dynamic imports in FastAPI apps
+ignored-modules=requests
+
+[REPORTS]
+output-format=text
+score=no

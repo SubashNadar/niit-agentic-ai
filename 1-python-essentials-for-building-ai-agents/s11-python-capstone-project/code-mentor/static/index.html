@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Code Mentor — AI Pair Programmer & Code Reviewer</title>
+  <meta name="description" content="AI pair programmer API interface. Upload or paste multi-language source code for instant summaries, refactoring, and code quality improvement feedback.">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+
+  <!-- Sleek Brand Header -->
+  <header>
+    <div class="brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24">
+          <path d="M16.5 9.4 7.55 4.24a1.78 1.78 0 0 0-2.5 1.55v12.42a1.78 1.78 0 0 0 2.5 1.55l8.95-5.16a1.78 1.78 0 0 0 0-3.1z" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M19 5v14" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <h1>Code Mentor</h1>
+    </div>
+    <div class="system-status" id="system-status-indicator">
+      <div class="status-dot"></div>
+      <span id="system-status-label">Online</span>
+    </div>
+  </header>
+
+  <!-- Main Grid Dashboard -->
+  <main>
+    
+    <!-- Left Configuration Sidebar -->
+    <div class="sidebar">
+      
+      <!-- Personalization Card -->
+      <div class="glass-card">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="12" cy="7" r="4"/>
+          </svg>
+          Personalization
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+          <label for="user-id-input">Developer ID (Optional)</label>
+          <div style="display: flex; gap: 0.5rem;">
+            <input type="text" id="user-id-input" class="form-input" placeholder="e.g. dev-007" autocomplete="off">
+            <button id="btn-fetch-profile" class="btn-secondary">Load</button>
+          </div>
+        </div>
+        
+        <!-- Profile Dashboard -->
+        <div id="profile-view-box" class="profile-view" style="margin-top: 1rem;">
+          <div class="profile-item">
+            <span class="profile-label">Avg Rating:</span>
+            <span id="profile-rating" class="profile-val">—</span>
+          </div>
+          <div class="profile-item">
+            <span class="profile-label">Preferred Style:</span>
+            <span id="profile-style" class="profile-val">—</span>
+          </div>
+          <div class="profile-item">
+            <span class="profile-label">Languages Analyzed:</span>
+            <span id="profile-languages" class="profile-val">—</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Analysis Config Card -->
+      <div class="glass-card">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24">
+            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.1a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+          Mentor Configuration
+        </div>
+
+        <!-- Action Cards Grid -->
+        <div class="form-group">
+          <label>Choose Action</label>
+          <div class="action-cards" id="action-cards-container">
+            <div class="action-card selected" data-action="full_review">
+              <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>Full Review</span>
+            </div>
+            <div class="action-card" data-action="improve">
+              <svg viewBox="0 0 24 24"><path d="m12 3-1.912 5.886H3.879l5.037 3.66-1.923 5.922L12 14.807l5.007 3.661-1.923-5.922 5.037-3.66h-6.209z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>Refactor</span>
+            </div>
+            <div class="action-card" data-action="debug">
+              <svg viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>Fix Bugs</span>
+            </div>
+            <div class="action-card" data-action="explain">
+              <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>Explain</span>
+            </div>
+            <div class="action-card" data-action="best_practices" style="grid-column: span 2;">
+              <svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" stroke-linecap="round" stroke-linejoin="round"/><path d="M22 4 12 14.01l-3-3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>Best Practices</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Experience Level segmented tabs -->
+        <div class="form-group">
+          <label>Audience Experience</label>
+          <div class="experience-container" id="experience-tabs">
+            <button class="exp-btn" data-exp="beginner">Beginner</button>
+            <button class="exp-btn active" data-exp="intermediate">Intermediate</button>
+            <button class="exp-btn" data-exp="advanced">Advanced</button>
+          </div>
+        </div>
+
+        <!-- Manual overrides -->
+        <div class="form-group">
+          <label for="language-select">Target Language</label>
+          <select id="language-select" class="form-input">
+            <option value="auto">Auto-detect Language</option>
+            <option value="python">Python</option>
+            <option value="javascript">JavaScript</option>
+            <option value="typescript">TypeScript</option>
+            <option value="java">Java</option>
+            <option value="go">Go</option>
+            <option value="cpp">C++</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="context-input">Context / Goal / Error (Optional)</label>
+          <input type="text" id="context-input" class="form-input" placeholder="e.g. Memory leak, syntax issues">
+        </div>
+
+        <button id="btn-submit-analysis" class="submit-btn">
+          <svg viewBox="0 0 24 24" style="width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.5;">
+            <path d="m22 2-7 20-4-9-9-4z" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M22 2 11 13" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Analyze Code
+        </button>
+      </div>
+
+    </div>
+
+    <!-- Right Workspace Area -->
+    <div class="dashboard-content">
+      
+      <!-- Input Workspace Box -->
+      <div class="glass-card workspace-wrapper">
+        <div class="editor-header">
+          <div class="editor-title">
+            <svg viewBox="0 0 24 24" style="width: 18px; height: 18px; fill: none; stroke: var(--primary); stroke-width: 2.5;">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M14 2v6h6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            Code Sandbox
+          </div>
+          
+          <!-- Paste/Upload Switcher -->
+          <div class="input-mode-container" style="margin-bottom: 0;">
+            <button class="toggle-btn active" id="mode-text">
+              <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke-linecap="round"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8" stroke-linecap="round"/></svg>
+              Paste Code
+            </button>
+            <button class="toggle-btn" id="mode-file">
+              <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Upload File
+            </button>
+          </div>
+        </div>
+
+        <!-- Code Input Block -->
+        <div id="text-input-container" class="code-editor-container">
+          <div class="line-numbers" id="editor-line-numbers">
+            <div>1</div>
+          </div>
+          <textarea id="code-textarea" class="editor-textarea" placeholder="Paste your program or scripting logic here..." spellcheck="false"></textarea>
+        </div>
+
+        <!-- File Drop Area -->
+        <div id="file-input-container" class="file-upload-zone hide">
+          <input type="file" id="file-uploader" class="file-input-hidden">
+          <div class="upload-icon-container">
+            <svg viewBox="0 0 24 24">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" stroke-linecap="round" stroke-linejoin="round"/>
+              <polyline points="17 8 12 3 7 8" stroke-linecap="round" stroke-linejoin="round"/>
+              <line x1="12" y1="3" x2="12" y2="15" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <h3>Drag & Drop Source Code</h3>
+          <p>Supports Python, JS, TS, Java, Go, C++ files (Max 5MB)</p>
+          
+          <div id="uploaded-file-card" class="selected-file-card hide">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" stroke-linecap="round" stroke-linejoin="round"/><polyline points="14 2 14 8 20 8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <div class="file-details">
+              <span id="uploaded-file-name" class="file-name">—</span>
+              <span id="uploaded-file-size" class="file-size">—</span>
+            </div>
+            <button id="btn-clear-file" class="remove-file-btn" title="Remove File">
+              <svg viewBox="0 0 24 24" style="width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.5;"><line x1="18" y1="6" x2="6" y2="18" stroke-linecap="round"/><line x1="6" y1="6" x2="18" y2="18" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SKELETON LOADER -->
+      <div id="analysis-loader" class="glass-card loader-wrapper">
+        <div class="spinner">
+          <div></div>
+          <div></div>
+          <div></div>
+          <div></div>
+        </div>
+        <div class="loader-text">Reviewing & Optimizing Code...</div>
+        <div class="skeleton-bar" style="width: 80%;"></div>
+        <div class="skeleton-bar" style="width: 90%;"></div>
+        <div class="skeleton-bar" style="width: 60%;"></div>
+      </div>
+
+      <!-- MAIN RESULTS DASHBOARD -->
+      <div id="results-dashboard" class="results-container hide">
+
+        <!-- API Error Banner -->
+        <div id="analysis-error-banner" class="analysis-error-banner hide">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5"><circle cx="12" cy="12" r="10" stroke-linecap="round"/><path d="M12 8v4" stroke-linecap="round"/><path d="M12 16h.01" stroke-linecap="round"/></svg>
+          <p id="analysis-error-text">Analysis failed. Please try again.</p>
+        </div>
+
+        <!-- Summary Cards Grid -->
+        <div class="metrics-row">
+          <div class="metric-card">
+            <span class="metric-label">Language</span>
+            <span id="metric-language" class="metric-value indigo">Python</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">LLM Provider</span>
+            <span id="metric-provider" class="metric-value purple">Gemini</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Errors Detected</span>
+            <span id="metric-errors" class="metric-value emerald">0</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Warnings</span>
+            <span id="metric-warnings" class="metric-value amber">0</span>
+          </div>
+        </div>
+
+        <!-- Personalization Alert Banner -->
+        <div id="personalized-note-banner" class="personalized-banner hide">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z" stroke-linecap="round"/><path d="M12 16v-4" stroke-linecap="round"/><path d="M12 8h.01" stroke-linecap="round"/></svg>
+          <div class="banner-content">
+            <h4>Personalized Mentoring Note</h4>
+            <p id="personalized-note-text">—</p>
+          </div>
+        </div>
+
+        <!-- Executive Summary -->
+        <div class="glass-card summary-explanation-section">
+          <h3 id="response-action-title">Analysis Summary</h3>
+          <div id="response-summary" class="explanation-text summary-highlight">—</div>
+          <div id="response-explanation" class="explanation-text">—</div>
+        </div>
+
+        <!-- Enhancements / Code Issues Lists -->
+        <div class="glass-card">
+          <div class="issues-section-title">
+            <h3>Enhancement Recommendations</h3>
+          </div>
+          <div id="response-issues-list" class="issues-list">
+            <!-- Dynamically injected issues -->
+          </div>
+        </div>
+
+        <!-- Side-by-side comparative views -->
+        <div id="code-comparison-container" class="glass-card code-comparison-section">
+          <h3>Code Improvements</h3>
+          <div class="comparison-grid">
+            <div class="comparison-box">
+              <div class="comparison-box-title">Original Submission</div>
+              <div id="code-block-original" class="comparison-code"></div>
+            </div>
+            <div class="comparison-box">
+              <div class="comparison-box-title">
+                Refactored Recommendation
+                <button id="btn-copy-improved" class="btn-mini-copy">
+                  <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  Copy
+                </button>
+              </div>
+              <div id="code-block-improved" class="comparison-code" style="color: #6ee7b7;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Snippet recommendations -->
+        <div id="snippets-container" class="glass-card snippets-section">
+          <h3>Snippet Alternatives</h3>
+          <div id="response-snippets-grid" class="snippets-grid">
+            <!-- Dynamically injected snippet blocks -->
+          </div>
+        </div>
+
+        <!-- Best practices and Alternatives list -->
+        <div class="extras-grid">
+          <div class="glass-card extras-card practices">
+            <h3>Best Practices Applied</h3>
+            <div id="response-best-practices" class="extras-list">
+              <!-- Bullet points -->
+            </div>
+          </div>
+          <div class="glass-card extras-card alternatives">
+            <h3>Alternative Strategies</h3>
+            <div id="response-alternatives" class="extras-list">
+              <!-- Bullet points -->
+            </div>
+          </div>
+        </div>
+
+        <!-- User Feedback Widgets -->
+        <div class="glass-card feedback-box">
+          <div class="feedback-header">Rate Mentoring Feedback</div>
+          <div class="feedback-desc">We tailor our AI prompt guidance rules based on your developers preference style and ratings.</div>
+          <form id="feedback-form" class="feedback-form">
+            <div class="rating-stars" id="feedback-rating-stars">
+              <span class="star" data-rating="1">★</span>
+              <span class="star" data-rating="2">★</span>
+              <span class="star" data-rating="3">★</span>
+              <span class="star" data-rating="4">★</span>
+              <span class="star" data-rating="5">★</span>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="feedback-comment">Comments (Optional)</label>
+              <textarea id="feedback-comment" class="form-input" placeholder="What was helpful or lacking? e.g. Give more comments, simplify logic..." style="resize: vertical; min-height: 80px;"></textarea>
+            </div>
+            <div class="form-group">
+              <label for="feedback-style">Preferred Mentoring Style</label>
+              <select id="feedback-style" class="form-input">
+                <option value="balanced">Balanced Explanation</option>
+                <option value="concise">Concise & Direct</option>
+                <option value="examples-heavy">Examples & Code Heavy</option>
+                <option value="concept-first">Theory & Concept First</option>
+              </select>
+            </div>
+            <button type="submit" class="btn-primary">Submit Developer Rating</button>
+          </form>
+        </div>
+
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- Global Success Toast -->
+  <div id="toast-message" class="toast">Feedback Submitted Successfully!</div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
