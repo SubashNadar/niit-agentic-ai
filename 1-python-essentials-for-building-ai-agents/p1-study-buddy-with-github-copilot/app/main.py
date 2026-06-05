@@ -14,6 +14,7 @@ from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 
 from .schemas import ConceptRequest, ExplanationResponse
+from db.db_operations import insert_query_record
 
 
 logging.basicConfig(
@@ -85,7 +86,15 @@ def get_explanation(request: Request, concept_request: ConceptRequest):
         response = CLOUD_CLIENT.chat.completions.create(model=CLOUD_MODEL, messages=messages)
         explanation = response.choices[0].message.content
         logger.info(f"Successfully generated explanation for concept: {concept_request.concept}")
-        
+
+        try:
+            insert_query_record(
+                user_query=concept_request.concept,
+                llm_response=explanation,
+            )
+        except Exception as db_error:
+            logger.error(f"Failed to store query in database: {db_error}")
+
         return ExplanationResponse(
             concept=concept_request.concept,
             explanation=explanation,

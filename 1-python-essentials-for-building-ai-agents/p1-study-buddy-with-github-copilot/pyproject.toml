@@ -11,7 +11,16 @@ dependencies = [
     "uvicorn>=0.34.0",
     "slowapi>=0.1.9",
     "pytest>=8.3.4",
+    "pytest-cov>=6.0.0",
     "httpx>=0.28.1",
     "sqlalchemy>=2.0.44",
     "psycopg2-binary>=2.9.11",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["test"]
+pythonpath = ["."]
+
+[tool.coverage.run]
+source = ["app", "db", "llm_app_service", "modular_main"]
+omit = ["test/*"]
