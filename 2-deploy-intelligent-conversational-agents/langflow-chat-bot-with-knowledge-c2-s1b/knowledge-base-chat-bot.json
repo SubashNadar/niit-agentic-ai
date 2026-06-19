@@ -7,7 +7,7 @@
         "data": {
           "sourceHandle": {
             "dataType": "File",
-            "id": "File-PDE7v",
+            "id": "File-nnGkz",
             "name": "message",
             "output_types": [
               "Message"
@@ -15,7 +15,7 @@
           },
           "targetHandle": {
             "fieldName": "data_inputs",
-            "id": "SplitText-x5eS5",
+            "id": "SplitText-HAIj7",
             "inputTypes": [
               "Data",
               "JSON",
@@ -26,12 +26,12 @@
             "type": "other"
           }
         },
-        "id": "xy-edge__File-PDE7v{œdataTypeœ:œFileœ,œidœ:œFile-PDE7vœ,œnameœ:œmessageœ,œoutput_typesœ:[œMessageœ]}-SplitText-x5eS5{œfieldNameœ:œdata_inputsœ,œidœ:œSplitText-x5eS5œ,œinputTypesœ:[œDataœ,œJSONœ,œDataFrameœ,œTableœ,œMessageœ],œtypeœ:œotherœ}",
+        "id": "reactflow__edge-File-nnGkz{œdataTypeœ:œFileœ,œidœ:œFile-nnGkzœ,œnameœ:œmessageœ,œoutput_typesœ:[œMessageœ]}-SplitText-HAIj7{œfieldNameœ:œdata_inputsœ,œidœ:œSplitText-HAIj7œ,œinputTypesœ:[œDataœ,œJSONœ,œDataFrameœ,œTableœ,œMessageœ],œtypeœ:œotherœ}",
         "selected": false,
-        "source": "File-PDE7v",
-        "sourceHandle": "{œdataTypeœ:œFileœ,œidœ:œFile-PDE7vœ,œnameœ:œmessageœ,œoutput_typesœ:[œMessageœ]}",
-        "target": "SplitText-x5eS5",
-        "targetHandle": "{œfieldNameœ:œdata_inputsœ,œidœ:œSplitText-x5eS5œ,œinputTypesœ:[œDataœ,œJSONœ,œDataFrameœ,œTableœ,œMessageœ],œtypeœ:œotherœ}"
+        "source": "File-nnGkz",
+        "sourceHandle": "{œdataTypeœ:œFileœ,œidœ:œFile-nnGkzœ,œnameœ:œmessageœ,œoutput_typesœ:[œMessageœ]}",
+        "target": "SplitText-HAIj7",
+        "targetHandle": "{œfieldNameœ:œdata_inputsœ,œidœ:œSplitText-HAIj7œ,œinputTypesœ:[œDataœ,œJSONœ,œDataFrameœ,œTableœ,œMessageœ],œtypeœ:œotherœ}"
       },
       {
         "animated": false,
@@ -39,7 +39,7 @@
         "data": {
           "sourceHandle": {
             "dataType": "SplitText",
-            "id": "SplitText-x5eS5",
+            "id": "SplitText-HAIj7",
             "name": "dataframe",
             "output_types": [
               "Table"
@@ -47,7 +47,7 @@
           },
           "targetHandle": {
             "fieldName": "ingest_data",
-            "id": "AstraDB-yHjkZ",
+            "id": "AstraDB-I5JEf",
             "inputTypes": [
               "Data",
               "DataFrame",
@@ -56,12 +56,12 @@
             "type": "other"
           }
         },
-        "id": "xy-edge__SplitText-x5eS5{œdataTypeœ:œSplitTextœ,œidœ:œSplitText-x5eS5œ,œnameœ:œdataframeœ,œoutput_typesœ:[œTableœ]}-AstraDB-yHjkZ{œfieldNameœ:œingest_dataœ,œidœ:œAstraDB-yHjkZœ,œinputTypesœ:[œDataœ,œDataFrameœ,œTableœ],œtypeœ:œotherœ}",
+        "id": "reactflow__edge-SplitText-HAIj7{œdataTypeœ:œSplitTextœ,œidœ:œSplitText-HAIj7œ,œnameœ:œdataframeœ,œoutput_typesœ:[œTableœ]}-AstraDB-I5JEf{œfieldNameœ:œingest_dataœ,œidœ:œAstraDB-I5JEfœ,œinputTypesœ:[œDataœ,œDataFrameœ,œTableœ],œtypeœ:œotherœ}",
         "selected": false,
-        "source": "SplitText-x5eS5",
-        "sourceHandle": "{œdataTypeœ:œSplitTextœ,œidœ:œSplitText-x5eS5œ,œnameœ:œdataframeœ,œoutput_typesœ:[œTableœ]}",
-        "target": "AstraDB-yHjkZ",
-        "targetHandle": "{œfieldNameœ:œingest_dataœ,œidœ:œAstraDB-yHjkZœ,œinputTypesœ:[œDataœ,œDataFrameœ,œTableœ],œtypeœ:œotherœ}"
+        "source": "SplitText-HAIj7",
+        "sourceHandle": "{œdataTypeœ:œSplitTextœ,œidœ:œSplitText-HAIj7œ,œnameœ:œdataframeœ,œoutput_typesœ:[œTableœ]}",
+        "target": "AstraDB-I5JEf",
+        "targetHandle": "{œfieldNameœ:œingest_dataœ,œidœ:œAstraDB-I5JEfœ,œinputTypesœ:[œDataœ,œDataFrameœ,œTableœ],œtypeœ:œotherœ}"
       },
       {
         "animated": false,
@@ -69,7 +69,7 @@
         "data": {
           "sourceHandle": {
             "dataType": "ParserComponent",
-            "id": "ParserComponent-KF189",
+            "id": "ParserComponent-geY09",
             "name": "parsed_text",
             "output_types": [
               "Message"
@@ -77,19 +77,19 @@
           },
           "targetHandle": {
             "fieldName": "context",
-            "id": "Prompt Template-Apyrp",
+            "id": "Prompt Template-7MZWB",
             "inputTypes": [
               "Message"
             ],
             "type": "str"
           }
         },
-        "id": "xy-edge__ParserComponent-KF189{œdataTypeœ:œParserComponentœ,œidœ:œParserComponent-KF189œ,œnameœ:œparsed_textœ,œoutput_typesœ:[œMessageœ]}-Prompt Template-Apyrp{œfieldNameœ:œcontextœ,œidœ:œPrompt Template-Apyrpœ,œinputTypesœ:[œMessageœ],œtypeœ:œstrœ}",
+        "id": "reactflow__edge-ParserComponent-geY09{œdataTypeœ:œParserComponentœ,œidœ:œParserComponent-geY09œ,œnameœ:œparsed_textœ,œoutput_typesœ:[œMessageœ]}-Prompt Template-7MZWB{œfieldNameœ:œcontextœ,œidœ:œPrompt Template-7MZWBœ,œinputTypesœ:[œMessageœ],œtypeœ:œstrœ}",
         "selected": false,
-        "source": "ParserComponent-KF189",
-        "sourceHandle": "{œdataTypeœ:œParserComponentœ,œidœ:œParserComponent-KF189œ,œnameœ:œparsed_textœ,œoutput_typesœ:[œMessageœ]}",
-        "target": "Prompt Template-Apyrp",
-        "targetHandle": "{œfieldNameœ:œcontextœ,œidœ:œPrompt Template-Apyrpœ,œinputTypesœ:[œMessageœ],œtypeœ:œstrœ}"
+        "source": "ParserComponent-geY09",
+        "sourceHandle": "{œdataTypeœ:œParserComponentœ,œidœ:œParserComponent-geY09œ,œnameœ:œparsed_textœ,œoutput_typesœ:[œMessageœ]}",
+        "target": "Prompt Template-7MZWB",
+        "targetHandle": "{œfieldNameœ:œcontextœ,œidœ:œPrompt Template-7MZWBœ,œinputTypesœ:[œMessageœ],œtypeœ:œstrœ}"
       },
       {
         "animated": false,
@@ -97,7 +97,7 @@
         "data": {
           "sourceHandle": {
             "dataType": "ChatInput",
-            "id": "ChatInput-2M1cy",
+            "id": "ChatInput-f0QKq",
             "name": "message",
             "output_types": [
               "Message"
@@ -105,19 +105,19 @@
           },
           "targetHandle": {
             "fieldName": "search_query",
-            "id": "AstraDB-yHjkZ",
+            "id": "AstraDB-I5JEf",
             "inputTypes": [
               "Message"
             ],
             "type": "query"
           }
         },
-        "id": "xy-edge__ChatInput-2M1cy{œdataTypeœ:œChatInputœ,œidœ:œChatInput-2M1cyœ,œnameœ:œmessageœ,œoutput_typesœ:[œMessageœ]}-AstraDB-yHjkZ{œfieldNameœ:œsearch_queryœ,œidœ:œAstraDB-yHjkZœ,œinputTypesœ:[œMessageœ],œtypeœ:œqueryœ}",
+        "id": "reactflow__edge-ChatInput-f0QKq{œdataTypeœ:œChatInputœ,œidœ:œChatInput-f0QKqœ,œnameœ:œmessageœ,œoutput_typesœ:[œMessageœ]}-AstraDB-I5JEf{œfieldNameœ:œsearch_queryœ,œidœ:œAstraDB-I5JEfœ,œinputTypesœ:[œMessageœ],œtypeœ:œqueryœ}",
         "selected": false,
-        "source": "ChatInput-2M1cy",
-        "sourceHandle": "{œdataTypeœ:œChatInputœ,œidœ:œChatInput-2M1cyœ,œnameœ:œmessageœ,œoutput_typesœ:[œMessageœ]}",
-        "target": "AstraDB-yHjkZ",
-        "targetHandle": "{œfieldNameœ:œsearch_queryœ,œidœ:œAstraDB-yHjkZœ,œinputTypesœ:[œMessageœ],œtypeœ:œqueryœ}"
+        "source": "ChatInput-f0QKq",
+        "sourceHandle": "{œdataTypeœ:œChatInputœ,œidœ:œChatInput-f0QKqœ,œnameœ:œmessageœ,œoutput_typesœ:[œMessageœ]}",
+        "target": "AstraDB-I5JEf",
+        "targetHandle": "{œfieldNameœ:œsearch_queryœ,œidœ:œAstraDB-I5JEfœ,œinputTypesœ:[œMessageœ],œtypeœ:œqueryœ}"
       },
       {
         "animated": false,
@@ -125,7 +125,7 @@
         "data": {
           "sourceHandle": {
             "dataType": "AstraDB",
-            "id": "AstraDB-yHjkZ",
+            "id": "AstraDB-I5JEf",
             "name": "dataframe",
             "output_types": [
               "Table"
@@ -133,7 +133,7 @@
           },
           "targetHandle": {
             "fieldName": "input_data",
-            "id": "ParserComponent-KF189",
+            "id": "ParserComponent-geY09",
             "inputTypes": [
               "DataFrame",
               "Table",
@@ -143,12 +143,12 @@
             "type": "other"
           }
         },
-        "id": "xy-edge__AstraDB-yHjkZ{œdataTypeœ:œAstraDBœ,œidœ:œAstraDB-yHjkZœ,œnameœ:œdataframeœ,œoutput_typesœ:[œTableœ]}-ParserComponent-KF189{œfieldNameœ:œinput_dataœ,œidœ:œParserComponent-KF189œ,œinputTypesœ:[œDataFrameœ,œTableœ,œDataœ,œJSONœ],œtypeœ:œotherœ}",
+        "id": "reactflow__edge-AstraDB-I5JEf{œdataTypeœ:œAstraDBœ,œidœ:œAstraDB-I5JEfœ,œnameœ:œdataframeœ,œoutput_typesœ:[œTableœ]}-ParserComponent-geY09{œfieldNameœ:œinput_dataœ,œidœ:œParserComponent-geY09œ,œinputTypesœ:[œDataFrameœ,œTableœ,œDataœ,œJSONœ],œtypeœ:œotherœ}",
         "selected": false,
-        "source": "AstraDB-yHjkZ",
-        "sourceHandle": "{œdataTypeœ:œAstraDBœ,œidœ:œAstraDB-yHjkZœ,œnameœ:œdataframeœ,œoutput_typesœ:[œTableœ]}",
-        "target": "ParserComponent-KF189",
-        "targetHandle": "{œfieldNameœ:œinput_dataœ,œidœ:œParserComponent-KF189œ,œinputTypesœ:[œDataFrameœ,œTableœ,œDataœ,œJSONœ],œtypeœ:œotherœ}"
+        "source": "AstraDB-I5JEf",
+        "sourceHandle": "{œdataTypeœ:œAstraDBœ,œidœ:œAstraDB-I5JEfœ,œnameœ:œdataframeœ,œoutput_typesœ:[œTableœ]}",
+        "target": "ParserComponent-geY09",
+        "targetHandle": "{œfieldNameœ:œinput_dataœ,œidœ:œParserComponent-geY09œ,œinputTypesœ:[œDataFrameœ,œTableœ,œDataœ,œJSONœ],œtypeœ:œotherœ}"
       },
       {
         "animated": false,
@@ -156,7 +156,7 @@
         "data": {
           "sourceHandle": {
             "dataType": "Prompt Template",
-            "id": "Prompt Template-Apyrp",
+            "id": "Prompt Template-7MZWB",
             "name": "prompt",
             "output_types": [
               "Message"
@@ -164,19 +164,19 @@
           },
           "targetHandle": {
             "fieldName": "system_message",
-            "id": "GroqModel-jPfgf",
+            "id": "GroqModel-hocgz",
             "inputTypes": [
               "Message"
             ],
             "type": "str"
           }
         },
-        "id": "xy-edge__Prompt Template-Apyrp{œdataTypeœ:œPrompt Templateœ,œidœ:œPrompt Template-Apyrpœ,œnameœ:œpromptœ,œoutput_typesœ:[œMessageœ]}-GroqModel-jPfgf{œfieldNameœ:œsystem_messageœ,œidœ:œGroqModel-jPfgfœ,œinputTypesœ:[œMessageœ],œtypeœ:œstrœ}",
+        "id": "reactflow__edge-Prompt Template-7MZWB{œdataTypeœ:œPrompt Templateœ,œidœ:œPrompt Template-7MZWBœ,œnameœ:œpromptœ,œoutput_typesœ:[œMessageœ]}-GroqModel-hocgz{œfieldNameœ:œsystem_messageœ,œidœ:œGroqModel-hocgzœ,œinputTypesœ:[œMessageœ],œtypeœ:œstrœ}",
         "selected": false,
-        "source": "Prompt Template-Apyrp",
-        "sourceHandle": "{œdataTypeœ:œPrompt Templateœ,œidœ:œPrompt Template-Apyrpœ,œnameœ:œpromptœ,œoutput_typesœ:[œMessageœ]}",
-        "target": "GroqModel-jPfgf",
-        "targetHandle": "{œfieldNameœ:œsystem_messageœ,œidœ:œGroqModel-jPfgfœ,œinputTypesœ:[œMessageœ],œtypeœ:œstrœ}"
+        "source": "Prompt Template-7MZWB",
+        "sourceHandle": "{œdataTypeœ:œPrompt Templateœ,œidœ:œPrompt Template-7MZWBœ,œnameœ:œpromptœ,œoutput_typesœ:[œMessageœ]}",
+        "target": "GroqModel-hocgz",
+        "targetHandle": "{œfieldNameœ:œsystem_messageœ,œidœ:œGroqModel-hocgzœ,œinputTypesœ:[œMessageœ],œtypeœ:œstrœ}"
       },
       {
         "animated": false,
@@ -184,7 +184,7 @@
         "data": {
           "sourceHandle": {
             "dataType": "ChatInput",
-            "id": "ChatInput-2M1cy",
+            "id": "ChatInput-f0QKq",
             "name": "message",
             "output_types": [
               "Message"
@@ -192,19 +192,19 @@
           },
           "targetHandle": {
             "fieldName": "input_value",
-            "id": "GroqModel-jPfgf",
+            "id": "GroqModel-hocgz",
             "inputTypes": [
               "Message"
             ],
             "type": "str"
           }
         },
-        "id": "xy-edge__ChatInput-2M1cy{œdataTypeœ:œChatInputœ,œidœ:œChatInput-2M1cyœ,œnameœ:œmessageœ,œoutput_typesœ:[œMessageœ]}-GroqModel-jPfgf{œfieldNameœ:œinput_valueœ,œidœ:œGroqModel-jPfgfœ,œinputTypesœ:[œMessageœ],œtypeœ:œstrœ}",
+        "id": "reactflow__edge-ChatInput-f0QKq{œdataTypeœ:œChatInputœ,œidœ:œChatInput-f0QKqœ,œnameœ:œmessageœ,œoutput_typesœ:[œMessageœ]}-GroqModel-hocgz{œfieldNameœ:œinput_valueœ,œidœ:œGroqModel-hocgzœ,œinputTypesœ:[œMessageœ],œtypeœ:œstrœ}",
         "selected": false,
-        "source": "ChatInput-2M1cy",
-        "sourceHandle": "{œdataTypeœ:œChatInputœ,œidœ:œChatInput-2M1cyœ,œnameœ:œmessageœ,œoutput_typesœ:[œMessageœ]}",
-        "target": "GroqModel-jPfgf",
-        "targetHandle": "{œfieldNameœ:œinput_valueœ,œidœ:œGroqModel-jPfgfœ,œinputTypesœ:[œMessageœ],œtypeœ:œstrœ}"
+        "source": "ChatInput-f0QKq",
+        "sourceHandle": "{œdataTypeœ:œChatInputœ,œidœ:œChatInput-f0QKqœ,œnameœ:œmessageœ,œoutput_typesœ:[œMessageœ]}",
+        "target": "GroqModel-hocgz",
+        "targetHandle": "{œfieldNameœ:œinput_valueœ,œidœ:œGroqModel-hocgzœ,œinputTypesœ:[œMessageœ],œtypeœ:œstrœ}"
       },
       {
         "animated": false,
@@ -212,7 +212,7 @@
         "data": {
           "sourceHandle": {
             "dataType": "GroqModel",
-            "id": "GroqModel-jPfgf",
+            "id": "GroqModel-hocgz",
             "name": "text_output",
             "output_types": [
               "Message"
@@ -220,7 +220,7 @@
           },
           "targetHandle": {
             "fieldName": "input_value",
-            "id": "ChatOutput-z90NZ",
+            "id": "ChatOutput-2PxCP",
             "inputTypes": [
               "Data",
               "JSON",
@@ -231,18 +231,18 @@
             "type": "other"
           }
         },
-        "id": "xy-edge__GroqModel-jPfgf{œdataTypeœ:œGroqModelœ,œidœ:œGroqModel-jPfgfœ,œnameœ:œtext_outputœ,œoutput_typesœ:[œMessageœ]}-ChatOutput-z90NZ{œfieldNameœ:œinput_valueœ,œidœ:œChatOutput-z90NZœ,œinputTypesœ:[œDataœ,œJSONœ,œDataFrameœ,œTableœ,œMessageœ],œtypeœ:œotherœ}",
+        "id": "reactflow__edge-GroqModel-hocgz{œdataTypeœ:œGroqModelœ,œidœ:œGroqModel-hocgzœ,œnameœ:œtext_outputœ,œoutput_typesœ:[œMessageœ]}-ChatOutput-2PxCP{œfieldNameœ:œinput_valueœ,œidœ:œChatOutput-2PxCPœ,œinputTypesœ:[œDataœ,œJSONœ,œDataFrameœ,œTableœ,œMessageœ],œtypeœ:œotherœ}",
         "selected": false,
-        "source": "GroqModel-jPfgf",
-        "sourceHandle": "{œdataTypeœ:œGroqModelœ,œidœ:œGroqModel-jPfgfœ,œnameœ:œtext_outputœ,œoutput_typesœ:[œMessageœ]}",
-        "target": "ChatOutput-z90NZ",
-        "targetHandle": "{œfieldNameœ:œinput_valueœ,œidœ:œChatOutput-z90NZœ,œinputTypesœ:[œDataœ,œJSONœ,œDataFrameœ,œTableœ,œMessageœ],œtypeœ:œotherœ}"
+        "source": "GroqModel-hocgz",
+        "sourceHandle": "{œdataTypeœ:œGroqModelœ,œidœ:œGroqModel-hocgzœ,œnameœ:œtext_outputœ,œoutput_typesœ:[œMessageœ]}",
+        "target": "ChatOutput-2PxCP",
+        "targetHandle": "{œfieldNameœ:œinput_valueœ,œidœ:œChatOutput-2PxCPœ,œinputTypesœ:[œDataœ,œJSONœ,œDataFrameœ,œTableœ,œMessageœ],œtypeœ:œotherœ}"
       }
     ],
     "nodes": [
       {
         "data": {
-          "id": "ChatInput-2M1cy",
+          "id": "ChatInput-f0QKq",
           "node": {
             "base_classes": [
               "Message"
@@ -507,21 +507,21 @@
           "type": "ChatInput"
         },
         "dragging": false,
-        "id": "ChatInput-2M1cy",
+        "id": "ChatInput-f0QKq",
         "measured": {
           "height": 52,
           "width": 192
         },
         "position": {
-          "x": 1620.6269216853245,
-          "y": 1018.4861993847865
+          "x": 1588.5968997967002,
+          "y": 1013.9104819721258
         },
         "selected": false,
         "type": "genericNode"
       },
       {
         "data": {
-          "id": "ChatOutput-z90NZ",
+          "id": "ChatOutput-2PxCP",
           "node": {
             "base_classes": [
               "Message"
@@ -792,21 +792,21 @@
           "type": "ChatOutput"
         },
         "dragging": false,
-        "id": "ChatOutput-z90NZ",
+        "id": "ChatOutput-2PxCP",
         "measured": {
           "height": 52,
           "width": 192
         },
         "position": {
-          "x": 3106.0137059142767,
-          "y": 757.6114393688705
+          "x": 3199.8159128738203,
+          "y": 558.5677319181317
         },
         "selected": false,
         "type": "genericNode"
       },
       {
         "data": {
-          "id": "GroqModel-jPfgf",
+          "id": "GroqModel-hocgz",
           "node": {
             "base_classes": [
               "LanguageModel",
@@ -833,7 +833,7 @@
             ],
             "frozen": false,
             "icon": "Groq",
-            "last_updated": "2026-06-18T16:49:50.263Z",
+            "last_updated": "2026-06-19T08:45:49.775Z",
             "legacy": false,
             "lf_version": "1.10.0",
             "metadata": {
@@ -904,7 +904,7 @@
             "pinned": false,
             "template": {
               "_frontend_node_flow_id": {
-                "value": "b44c5b68-8062-491a-b297-0f3ddb029ae0"
+                "value": "7bd42719-8de0-44c0-beba-6061cae0714b"
               },
               "_frontend_node_folder_id": {
                 "value": "02ceb2e6-95d0-48a9-a8fe-5c8974db3fd5"
@@ -917,7 +917,7 @@
                 "dynamic": false,
                 "info": "API key for the Groq API.",
                 "input_types": [],
-                "load_from_db": false,
+                "load_from_db": true,
                 "name": "api_key",
                 "override_skip": false,
                 "password": true,
@@ -928,7 +928,7 @@
                 "title_case": false,
                 "track_in_telemetry": false,
                 "type": "str",
-                "value": "Your_grok_token"
+                "value": "Groq-token"
               },
               "base_url": {
                 "_input_type": "MessageTextInput",
@@ -1031,8 +1031,16 @@
                 "info": "The name of the model to use. Add your Groq API key to access additional available models.",
                 "name": "model_name",
                 "options": [
+                  "openai/gpt-oss-120b",
+                  "openai/gpt-oss-20b",
+                  "allam-2-7b",
+                  "llama-3.3-70b-versatile",
                   "llama-3.1-8b-instant",
-                  "llama-3.3-70b-versatile"
+                  "meta-llama/llama-4-scout-17b-16e-instruct",
+                  "qwen/qwen3.6-27b",
+                  "qwen/qwen3-32b",
+                  "groq/compound-mini",
+                  "groq/compound"
                 ],
                 "options_metadata": [],
                 "override_skip": false,
@@ -1176,21 +1184,21 @@
           "type": "GroqModel"
         },
         "dragging": false,
-        "id": "GroqModel-jPfgf",
+        "id": "GroqModel-hocgz",
         "measured": {
           "height": 494,
           "width": 320
         },
         "position": {
-          "x": 2653.409889769858,
-          "y": 756.813209139183
+          "x": 2861.6050320459185,
+          "y": 894.0847315190027
         },
         "selected": false,
         "type": "genericNode"
       },
       {
         "data": {
-          "id": "File-PDE7v",
+          "id": "File-nnGkz",
           "node": {
             "base_classes": [
               "Message"
@@ -1233,7 +1241,7 @@
             "frozen": false,
             "icon": "file-text",
             "key": "File",
-            "last_updated": "2026-06-18T16:49:50.265Z",
+            "last_updated": "2026-06-19T08:40:32.862Z",
             "legacy": false,
             "lf_version": "1.10.0",
             "metadata": {
@@ -1304,7 +1312,7 @@
             "score": 0.007568328950209746,
             "template": {
               "_frontend_node_flow_id": {
-                "value": "b44c5b68-8062-491a-b297-0f3ddb029ae0"
+                "value": "7bd42719-8de0-44c0-beba-6061cae0714b"
               },
               "_frontend_node_folder_id": {
                 "value": "02ceb2e6-95d0-48a9-a8fe-5c8974db3fd5"
@@ -1742,7 +1750,7 @@
                   "gz"
                 ],
                 "file_path": [
-                  "6d974fbc-3536-4686-8fa1-e9459e23bc6f/Goa-Travel-Guide.pdf"
+                  "6d974fbc-3536-4686-8fa1-e9459e23bc6f/Style Guide for Python Code.pdf"
                 ],
                 "info": "Supported file extensions: csv, json, pdf, txt, md, mdx, yaml, yml, xml, html, htm, docx, py, sh, sql, js, ts, tsx, adoc, asciidoc, asc, bmp, dotx, dotm, docm, jpg, jpeg, png, potx, ppsx, pptm, potm, ppsm, pptx, tiff, xls, xlsx, xhtml, webp; optionally bundled in file extensions: zip, tar, tgz, bz2, gz",
                 "list": true,
@@ -1940,21 +1948,21 @@
           "type": "File"
         },
         "dragging": false,
-        "id": "File-PDE7v",
+        "id": "File-nnGkz",
         "measured": {
           "height": 279,
           "width": 320
         },
         "position": {
-          "x": 1007.6755699048808,
-          "y": 247.41925299049967
+          "x": 1044.2813092061663,
+          "y": 501.3715693931664
         },
-        "selected": true,
+        "selected": false,
         "type": "genericNode"
       },
       {
         "data": {
-          "id": "SplitText-x5eS5",
+          "id": "SplitText-HAIj7",
           "node": {
             "base_classes": [
               "Table"
@@ -2207,21 +2215,21 @@
           "type": "SplitText"
         },
         "dragging": false,
-        "id": "SplitText-x5eS5",
+        "id": "SplitText-HAIj7",
         "measured": {
           "height": 414,
           "width": 320
         },
         "position": {
-          "x": 1382.276048426528,
-          "y": 367.74834945656625
+          "x": 1391.4274832518493,
+          "y": 271.65828379069234
         },
         "selected": false,
         "type": "genericNode"
       },
       {
         "data": {
-          "id": "AstraDB-yHjkZ",
+          "id": "AstraDB-I5JEf",
           "node": {
             "base_classes": [
               "JSON",
@@ -2262,7 +2270,7 @@
             ],
             "frozen": false,
             "icon": "AstraDB",
-            "last_updated": "2026-06-14T15:04:54.120Z",
+            "last_updated": "2026-06-19T08:40:26.057Z",
             "legacy": false,
             "lf_version": "1.10.0",
             "metadata": {
@@ -2303,6 +2311,7 @@
                 "name": "search_results",
                 "options": null,
                 "required_inputs": null,
+                "selected": "JSON",
                 "tool_mode": true,
                 "types": [
                   "JSON"
@@ -2337,6 +2346,7 @@
                 "name": "vectorstoreconnection",
                 "options": null,
                 "required_inputs": null,
+                "selected": "VectorStore",
                 "tool_mode": true,
                 "types": [
                   "VectorStore"
@@ -2347,7 +2357,7 @@
             "pinned": false,
             "template": {
               "_frontend_node_flow_id": {
-                "value": "b44c5b68-8062-491a-b297-0f3ddb029ae0"
+                "value": "7bd42719-8de0-44c0-beba-6061cae0714b"
               },
               "_frontend_node_folder_id": {
                 "value": "02ceb2e6-95d0-48a9-a8fe-5c8974db3fd5"
@@ -2773,7 +2783,7 @@
                     "api_endpoints": [
                       "https://dfa230db-f0c5-45e8-b548-ea65ccb4b77b-us-east-2.apps.astra.datastax.com"
                     ],
-                    "collections": 0,
+                    "collections": 1,
                     "keyspaces": [
                       "default_keyspace"
                     ],
@@ -3178,7 +3188,7 @@
                 "dynamic": false,
                 "info": "Authentication token for accessing Astra DB.",
                 "input_types": [],
-                "load_from_db": true,
+                "load_from_db": false,
                 "name": "token",
                 "override_skip": false,
                 "password": true,
@@ -3189,7 +3199,7 @@
                 "title_case": false,
                 "track_in_telemetry": false,
                 "type": "str",
-                "value": "astra-token2"
+                "value": ""
               }
             },
             "tool_mode": false
@@ -3199,7 +3209,7 @@
           "type": "AstraDB"
         },
         "dragging": false,
-        "id": "AstraDB-yHjkZ",
+        "id": "AstraDB-I5JEf",
         "measured": {
           "height": 495,
           "width": 320
@@ -3213,7 +3223,7 @@
       },
       {
         "data": {
-          "id": "ParserComponent-KF189",
+          "id": "ParserComponent-geY09",
           "node": {
             "base_classes": [
               "Message"
@@ -3427,21 +3437,21 @@
           "type": "ParserComponent"
         },
         "dragging": false,
-        "id": "ParserComponent-KF189",
+        "id": "ParserComponent-geY09",
         "measured": {
           "height": 330,
           "width": 320
         },
         "position": {
-          "x": 2197.5857203590704,
-          "y": 240.57440845263966
+          "x": 2149.5406875261333,
+          "y": 247.43798457163064
         },
         "selected": false,
         "type": "genericNode"
       },
       {
         "data": {
-          "id": "Prompt Template-Apyrp",
+          "id": "Prompt Template-7MZWB",
           "node": {
             "base_classes": [
               "Message"
@@ -3648,28 +3658,28 @@
           "type": "Prompt Template"
         },
         "dragging": false,
-        "id": "Prompt Template-Apyrp",
+        "id": "Prompt Template-7MZWB",
         "measured": {
           "height": 428,
           "width": 320
         },
         "position": {
-          "x": 2647.140425694182,
-          "y": 283.4686714256371
+          "x": 2523.5960555523434,
+          "y": 294.90796495728875
         },
         "selected": false,
         "type": "genericNode"
       }
     ],
     "viewport": {
-      "x": -180.97719479376053,
-      "y": -16.961483499330654,
-      "zoom": 0.43707296647651267
+      "x": -301.5238882440906,
+      "y": 18.077591669113133,
+      "zoom": 0.4370899292133191
     }
   },
   "description": "",
   "endpoint_name": null,
-  "id": "b44c5b68-8062-491a-b297-0f3ddb029ae0",
+  "id": "7bd42719-8de0-44c0-beba-6061cae0714b",
   "is_component": false,
   "last_tested_version": "1.10.0",
   "locked": false,
