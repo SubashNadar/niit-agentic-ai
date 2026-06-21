@@ -11,11 +11,10 @@ Uses:
 - FastAPI for interactive endpoints
 """
 
-import asyncio
 import os
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, Field
 
@@ -152,14 +151,23 @@ async def generate_async_suggestion(question: str) -> str:
         ) from exc
 
 
+class AsyncSuggestionRequest(BaseModel):
+    question: str = Field(
+        ...,
+        examples=["What are the best family-friendly activities in Tokyo?"],
+    )
+
+
 class AsyncSuggestionResponse(BaseModel):
     answer: str
 
 
 @app.get("/task3", response_model=AsyncSuggestionResponse)
-def get_async_suggestion(question: str) -> AsyncSuggestionResponse:
+async def get_async_suggestion(
+    request: AsyncSuggestionRequest = Depends(),
+) -> AsyncSuggestionResponse:
     try:
-        answer = asyncio.run(generate_async_suggestion(question))
+        answer = await generate_async_suggestion(request.question)
         return AsyncSuggestionResponse(answer=answer)
     except HTTPException:
         raise
