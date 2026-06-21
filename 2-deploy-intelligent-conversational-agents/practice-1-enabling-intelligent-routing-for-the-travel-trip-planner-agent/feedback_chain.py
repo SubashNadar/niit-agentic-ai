@@ -3,10 +3,10 @@ from dotenv import load_dotenv
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-from langchain.prompts import ChatPromptTemplate
+from langchain_core.prompts import ChatPromptTemplate
 from langchain_openai import ChatOpenAI
-from langchain.schema.output_parser import StrOutputParser
-from langchain_core.runnables import RunnableLambda
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.runnables import RunnableLambda, RunnablePassthrough
 
 # -------------------------------
 # Environment setup
@@ -29,22 +29,49 @@ llm = ChatOpenAI(
 # -------------------------------
 # Step 1: Sentiment Classification Prompt
 # -------------------------------
-
+sentiment_prompt = ChatPromptTemplate.from_messages([
+    ("system", "Classify the sentiment of the following feedback as POSITIVE, NEGATIVE, or NEUTRAL. Respond with only one word."),
+    ("user", "{feedback}")
+])
+sentiment_chain = sentiment_prompt | llm | StrOutputParser()
 
 # -------------------------------
 # Step 2: Urgency Classification Function
 # -------------------------------
+def assign_urgency(inputs: dict) -> dict:
+    sentiment = inputs.get("sentiment", "").strip().upper()
+    feedback = inputs.get("feedback", "")
+    if "NEGATIVE" in sentiment:
+        urgency = "HIGH"
+    elif "NEUTRAL" in sentiment:
+        urgency = "MEDIUM"
+    else:
+        urgency = "LOW"
+    return {"feedback": feedback, "sentiment": sentiment, "urgency": urgency}
 
+urgency_step = RunnableLambda(assign_urgency)
 
 # -------------------------------
 # Step 3: Response Strategy Prompt
 # -------------------------------
-
+strategy_prompt = ChatPromptTemplate.from_messages([
+    ("system", "You are a customer service expert for a travel agency. Generate a professional response strategy based on the feedback. The sentiment is {sentiment} and the urgency level is {urgency}."),
+    ("user", "{feedback}")
+])
+strategy_chain = strategy_prompt | llm | StrOutputParser()
 
 # -------------------------------
 # Step 4: Full LCEL Chain
 # -------------------------------
-
+full_chain = (
+    {"feedback": RunnablePassthrough(), "sentiment": sentiment_chain}
+    | urgency_step
+    | {
+        "sentiment": lambda x: x["sentiment"],
+        "urgency": lambda x: x["urgency"],
+        "strategy": strategy_chain
+    }
+)
 
 # -------------------------------
 # Step 5: FastAPI Setup
@@ -54,8 +81,10 @@ app = FastAPI(title="Travel Feedback Analyzer - LCEL")
 class FeedbackInput(BaseModel):
     feedback: str
 
-
-
+@app.post("/analyze_feedback")
+async def analyze_feedback(input_data: FeedbackInput):
+    result = full_chain.invoke(input_data.feedback)
+    return result
 
 if __name__ == "__main__":
     import uvicorn

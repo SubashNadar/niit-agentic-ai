@@ -4,8 +4,8 @@ from pydantic import BaseModel
 from dotenv import load_dotenv
 
 from langchain_openai import ChatOpenAI
-from langchain.prompts import ChatPromptTemplate
-from langchain.schema.output_parser import StrOutputParser
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser
 from langchain_core.runnables import RunnableLambda, RunnableBranch
 
 # Load environment
@@ -29,30 +29,67 @@ intent_prompt = ChatPromptTemplate.from_messages([
                "Respond with only one word: BOOKING, CANCELLATION, or GENERAL."),
     ("user", "{query}")
 ])
-
+intent_chain = intent_prompt | llm | StrOutputParser()
 
 # -------------------------------
 # Step 2: Condition Functions
 # -------------------------------
+def is_booking(inputs: dict) -> bool:
+    return "BOOKING" in inputs.get("intent", "").upper()
 
+def is_cancellation(inputs: dict) -> bool:
+    return "CANCELLATION" in inputs.get("intent", "").upper()
 
 # -------------------------------
 # Step 3: Branch Chains
 # -------------------------------
+booking_prompt = ChatPromptTemplate.from_messages([
+    ("system", "You are a booking assistant. Handle the following booking request."),
+    ("user", "{query}")
+])
+booking_chain = booking_prompt | llm | StrOutputParser()
 
+cancellation_prompt = ChatPromptTemplate.from_messages([
+    ("system", "You are a cancellation assistant. Handle the following cancellation request."),
+    ("user", "{query}")
+])
+cancellation_chain = cancellation_prompt | llm | StrOutputParser()
+
+general_prompt = ChatPromptTemplate.from_messages([
+    ("system", "You are a travel guide. Handle the following general inquiry."),
+    ("user", "{query}")
+])
+general_chain = general_prompt | llm | StrOutputParser()
 
 # -------------------------------
 # Step 4: Router
 # -------------------------------
+router = RunnableBranch(
+    (is_booking, booking_chain),
+    (is_cancellation, cancellation_chain),
+    general_chain
+)
 
 # -------------------------------
 # Step 5: Orchestration
 # -------------------------------
-
+full_chain = (
+    {"query": lambda x: x, "intent": {"query": lambda x: x} | intent_chain}
+    | router
+)
 
 # -------------------------------
 # Step 6: FastAPI Setup
 # -------------------------------
+app = FastAPI(title="Travel Query Router")
+
+class QueryInput(BaseModel):
+    query: str
+
+@app.post("/route_query")
+async def route_query(input_data: QueryInput):
+    result = full_chain.invoke(input_data.query)
+    return {"query": input_data.query, "response": result}
 
 
 if __name__ == "__main__":
