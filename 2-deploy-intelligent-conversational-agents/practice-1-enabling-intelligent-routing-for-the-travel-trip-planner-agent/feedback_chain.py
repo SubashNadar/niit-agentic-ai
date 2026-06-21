@@ -67,6 +67,7 @@ full_chain = (
     {"feedback": RunnablePassthrough(), "sentiment": sentiment_chain}
     | urgency_step
     | {
+        "feedback": lambda x: x["feedback"],
         "sentiment": lambda x: x["sentiment"],
         "urgency": lambda x: x["urgency"],
         "strategy": strategy_chain
@@ -81,7 +82,13 @@ app = FastAPI(title="Travel Feedback Analyzer - LCEL")
 class FeedbackInput(BaseModel):
     feedback: str
 
-@app.post("/analyze_feedback")
+class FeedbackResponse(BaseModel):
+    feedback: str
+    sentiment: str
+    urgency: str
+    strategy: str
+
+@app.post("/analyze_feedback", response_model=FeedbackResponse)
 async def analyze_feedback(input_data: FeedbackInput):
     result = full_chain.invoke(input_data.feedback)
     return result

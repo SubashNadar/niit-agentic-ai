@@ -8,14 +8,25 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.runnables import RunnableLambda, RunnableBranch
 
+import logging
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
 # Load environment
 load_dotenv()
+api_key = os.getenv("GEMINI_API_KEY")
+model_name = os.getenv("GEMINI_MODEL_NAME", "gemini-2.0-flash")
+base_url = os.getenv("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/")
+
+if not api_key:
+    raise ValueError("GEMINI_API_KEY is not set. Please configure it in your .env file.")
 
 # Initialize LLM
 llm = ChatOpenAI(
-    model=os.getenv("GEMINI_MODEL_NAME", "gemini-2.0-flash"),
-    api_key=os.getenv("GEMINI_API_KEY"),
-    base_url=os.getenv("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/")
+    model=model_name,
+    api_key=api_key,
+    base_url=base_url
 )
 
 # -------------------------------
@@ -73,8 +84,14 @@ router = RunnableBranch(
 # -------------------------------
 # Step 5: Orchestration
 # -------------------------------
+def log_intent(inputs: dict) -> dict:
+    intent = inputs.get("intent", "").strip()
+    logger.info(f"Evaluated Intent: {intent}")
+    return inputs
+
 full_chain = (
     {"query": lambda x: x, "intent": {"query": lambda x: x} | intent_chain}
+    | RunnableLambda(log_intent)
     | router
 )
 
@@ -86,10 +103,14 @@ app = FastAPI(title="Travel Query Router")
 class QueryInput(BaseModel):
     query: str
 
-@app.post("/route_query")
+class QueryResponse(BaseModel):
+    query: str
+    response: str
+
+@app.post("/route_query", response_model=QueryResponse)
 async def route_query(input_data: QueryInput):
     result = full_chain.invoke(input_data.query)
-    return {"query": input_data.query, "response": result}
+    return QueryResponse(query=input_data.query, response=result)
 
 
 if __name__ == "__main__":
