@@ -2,13 +2,13 @@ import json
 from fastapi import FastAPI, HTTPException
 from dotenv import load_dotenv
 from langchain_openai import ChatOpenAI
-from langchain.agents import create_agent
+from langchain.agents import initialize_agent, AgentType, Tool
 from travel_tools import get_destination_info, get_user_location
 import os
 import uvicorn
 from fastapi import Body
 from typing import Any, Dict
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 # -------------------------------
 # Environment Setup
 # -------------------------------
@@ -36,7 +36,18 @@ model = ChatOpenAI(
 # Step 2: Setup with Tools
 # -------------------------------
 
-
+tools = [
+    Tool(
+        name="get_user_location",
+        func=lambda x: get_user_location(),
+        description="Useful for finding the user's current location when they ask about nearby places or places near them. Input can be empty string."
+    ),
+    Tool(
+        name="get_destination_info",
+        func=get_destination_info,
+        description="Useful for getting travel information about a specific destination or city. Input should be the name of the destination."
+    )
+]
 
 # -------------------------------
 # Step 3: Create Agent
@@ -46,44 +57,19 @@ When users ask about places to visit near them, places near their location, or v
    - FIRST: Automatically call get_user_location to get the user's city/region
    - THEN: Automatically call get_destination_info with the user's city name (extracted from location) to get travel information
    - DO NOT ask follow-up questions - directly provide the information using both tools
+For destination-specific queries (e.g. 'Tell me about Paris'), directly call get_destination_info with the city name.
+Always return a final answer based on the tool results.
 """
-def _simple_agent(query: str) -> Dict[str, Any]:
-    """A lightweight agent that chooses tools automatically based on query text.
 
-    This is a small, deterministic agent that follows the README's instructions
-    to call `get_user_location` for location-based queries and `get_destination_info`
-    for destination queries.
-    """
-    q = (query or "").lower()
-
-    # Detect location-based queries
-    location_triggers = ["near me", "nearby", "nearby places", "places near", "where am i", "my location", "around me"]
-    try:
-        if any(t in q for t in location_triggers):
-            loc = get_user_location()
-            city = loc.get("city") or loc.get("region") or loc.get("country")
-            if not city:
-                return {"error": "Could not determine city from location", "location": loc}
-            dest_info = get_destination_info(city)
-            return {"tool_used": ["get_user_location", "get_destination_info"], "location": loc, "destination_info": dest_info}
-
-        # Destination-specific queries (e.g., "Tell me about Paris")
-        # Heuristic: if query contains ' in ' or starts with a place name
-        import re
-        m = re.search(r"in\s+([A-Za-z\s]+)$", query)
-        if m:
-            dest = m.group(1).strip()
-            dest_info = get_destination_info(dest)
-            return {"tool_used": ["get_destination_info"], "destination_info": dest_info}
-
-        # Fallback: treat whole query as destination name
-        dest_info = get_destination_info(query)
-        return {"tool_used": ["get_destination_info"], "destination_info": dest_info}
-    except Exception as e:
-        return {"error": str(e)}
-
-# Note: for this project we provide a small deterministic agent wrapper `_simple_agent`.
-# If you want a LangChain-managed agent, you can replace this with `create_agent(...)`.
+agent_executor = initialize_agent(
+    tools,
+    model,
+    agent=AgentType.ZERO_SHOT_REACT_DESCRIPTION,
+    verbose=True,
+    return_intermediate_steps=True,
+    handle_parsing_errors=True,
+    agent_kwargs={"prefix": prompt}
+)
 
 
 
@@ -136,7 +122,7 @@ async def tools_external():
 
 
 class AskRequest(BaseModel):
-    query: str
+    query: str = Field(..., min_length=1, description="The user query. Cannot be empty.")
 
 
 @app.post("/ask")
@@ -145,9 +131,22 @@ async def ask(payload: AskRequest):
 
     Example: {"query": "Find places near me"}
     """
+    if not payload.query.strip():
+        raise HTTPException(status_code=400, detail="Query cannot be empty")
     try:
-        result = _simple_agent(payload.query)
-        return result
+        response = agent_executor({"input": payload.query})
+        
+        # Extract tools used for structured client-side handling
+        tools_used = []
+        for step in response.get("intermediate_steps", []):
+            action = step[0]
+            tools_used.append({"tool": action.tool, "tool_input": action.tool_input})
+            
+        return {
+            "query": payload.query,
+            "answer": response.get("output"),
+            "tools_used": tools_used
+        }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

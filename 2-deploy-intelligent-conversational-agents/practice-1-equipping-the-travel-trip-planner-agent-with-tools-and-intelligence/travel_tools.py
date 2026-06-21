@@ -143,7 +143,9 @@ def get_destination_info(destination: str) -> dict:
 # Task 2: External Tool
 # -------------------------------
 import requests
+import logging
 
+logger = logging.getLogger(__name__)
 
 def get_user_location() -> dict:
     """Retrieve the user's location using a geolocation API with multiple fallbacks.
@@ -185,8 +187,10 @@ def get_user_location() -> dict:
                 "raw": j,
             }
         else:
+            logger.error(f"ipapi.co returned error: {j.get('reason', j)}")
             errors.append(f"ipapi.co returned error: {j.get('reason', j)}")
     except Exception as e:
+        logger.error(f"ipapi.co failed: {e}")
         errors.append(f"ipapi.co failed: {e}")
 
     # Try 2: ip-api.com
@@ -207,8 +211,10 @@ def get_user_location() -> dict:
                 "raw": j,
             }
         else:
+            logger.error(f"ip-api.com returned status: {j.get('status')}")
             errors.append(f"ip-api.com returned status: {j.get('status')}")
     except Exception as e:
+        logger.error(f"ip-api.com failed: {e}")
         errors.append(f"ip-api.com failed: {e}")
 
     # Try 3: freeipapi.com
@@ -228,6 +234,7 @@ def get_user_location() -> dict:
             "raw": j,
         }
     except Exception as e:
+        logger.error(f"freeipapi.com failed: {e}")
         errors.append(f"freeipapi.com failed: {e}")
 
     # Fallback default location if all services fail
