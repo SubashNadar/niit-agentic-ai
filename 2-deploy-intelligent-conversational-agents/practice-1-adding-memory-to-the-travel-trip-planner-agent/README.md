@@ -60,4 +60,97 @@ Ensure you evaluate your solution against the below criteria:
 5. **FastAPI Endpoints**: Make sure /new-session generates valid UUIDs and /chat correctly accepts input, session_id, and returns model responses tied to the correct session.
 6. **Manual Memory Demo**: Ensure the memory-aware prompt in trip_memory_prompt.py correctly appends HumanMessage and AIMessage entries to simulate persistent conversation context
 
+---
+
+## Project Structure
+
+```
+practice-1-adding-memory-to-the-travel-trip-planner-agent/
+├── pyproject.toml
+├── README.md
+├── .env.example
+├── src/
+│   └── travel_planner/
+│       ├── __init__.py
+│       ├── config.py        # env loading + cached ChatOpenAI factory
+│       ├── prompts.py       # shared MEMORY_AWARE_PROMPT
+│       ├── session.py       # per-session ChatMessageHistory store
+│       ├── memory_demo.py   # Task 1 — /trip_chat FastAPI app
+│       └── stateful_agent.py# Task 2 — /new-session & /chat FastAPI app
+└── tests/
+    ├── __init__.py
+    ├── test_prompts.py
+    ├── test_session.py
+    └── test_memory_demo.py
+```
+
+### Module responsibilities
+
+| Module                | Responsibility                                                              |
+| --------------------- | --------------------------------------------------------------------------- |
+| `config`              | Loads `.env`, validates `GEMINI_API_KEY`, returns a cached `ChatOpenAI`.    |
+| `prompts`             | Defines the single source-of-truth `ChatPromptTemplate` with history.       |
+| `session`             | Owns the `store` dict and the `get_session_history` factory.                |
+| `memory_demo`         | FastAPI app demonstrating manual chat-history appending on `/trip_chat`.    |
+| `stateful_agent`      | FastAPI app wrapping the LCEL chain with `RunnableWithMessageHistory`.      |
+
+### Running the apps
+
+From the project root, with `PYTHONPATH=src` (or after `pip install -e .`):
+
+```bash
+# Task 1 – Memory-Aware Prompt Demo
+uvicorn travel_planner.memory_demo:app --reload --port 8000
+
+# Task 2 – Stateful Travel & Trip Planner Agent
+uvicorn travel_planner.stateful_agent:app --reload --port 8001
+```
+
+Or, using the console scripts defined in `pyproject.toml`:
+
+```bash
+memory-demo       # launches the Task 1 app on :8000
+stateful-agent    # launches the Task 2 app on :8000
+```
+
+### Resilience & offline mode
+
+Gemini sometimes returns `503 This model is currently experiencing high
+demand`. To make the agents robust to those transient failures:
+
+* The `ChatOpenAI` client is constructed with `max_retries=5` (override
+  with `GEMINI_MAX_RETRIES`) and a 60 s timeout (`GEMINI_TIMEOUT_SECONDS`).
+* The `/trip_chat` and `/chat` endpoints wrap the LLM call in an
+  additional short retry loop with exponential backoff. When all
+  retries are exhausted, the endpoint returns a clean `503` (or `500`)
+  with a `"The travel assistant is temporarily unavailable"` message
+  instead of crashing the worker.
+
+For demos, CI, and offline development, set `TRAVEL_PLANNER_OFFLINE=1`
+to swap Gemini for a deterministic echo LLM (`OfflineEchoLLM`). The
+memory / prompt / chain code paths are identical in both modes, so you
+can exercise the API end-to-end without any network access:
+
+```bash
+TRAVEL_PLANNER_OFFLINE=1 uvicorn travel_planner.stateful_agent:app --reload
+```
+
+### Example flow (Task 2)
+
+```bash
+# 1) Create a session
+curl -X POST http://localhost:8001/new-session
+# → {"session_id": "5a9e...-...-..."}
+
+# 2) Chat with the agent (replace the session id)
+curl -X POST http://localhost:8001/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"input": "I'm planning a 7-day trip to Italy in September.", "session_id": "<id>"}'
+
+# 3) Continue the conversation — the agent remembers step 2
+curl -X POST http://localhost:8001/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"input": "What about vegetarian restaurants?", "session_id": "<id>"}'
+```
+
 
