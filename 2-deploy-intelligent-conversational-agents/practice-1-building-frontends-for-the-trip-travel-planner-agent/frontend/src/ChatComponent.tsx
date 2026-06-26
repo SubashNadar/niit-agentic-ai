@@ -50,12 +50,46 @@ const ChatComponent: React.FC = () => {
     // Add a placeholder assistant message for streaming updates
     const assistantIndex = messages.length + 1;
     setMessages((prev) => [...prev, { role: "assistant", content: "" }]);
+    // Stream from backend and update the assistant message in place
+    try {
+      await streamChatMessage(input, sessionId, (evt) => {
+        if (evt.error) {
+          setIsLoading(false);
+          setMessages((prev) => [
+            ...prev,
+            { role: "assistant", content: `Error: ${evt.error}` },
+          ]);
+          return;
+        }
 
+        if (evt.done) {
+          setIsLoading(false);
+          return;
+        }
 
-// Task 1 : Display streaming AI responses received from backend 
-// and handle errors gracefully.
-
-
+        if (evt.text) {
+          // Append streamed chunk to the latest assistant message
+          setMessages((prev) => {
+            const next = [...prev];
+            // find last assistant message index (the placeholder)
+            const idx = next.map((m) => m.role).lastIndexOf("assistant");
+            if (idx >= 0) {
+              next[idx] = {
+                ...next[idx],
+                content: next[idx].content + evt.text,
+              };
+            } else {
+              next.push({ role: "assistant", content: evt.text });
+            }
+            return next;
+          });
+        }
+      });
+    } catch (err) {
+      setIsLoading(false);
+      setMessages((prev) => [...prev, { role: "assistant", content: `Error: ${String(err)}` }]);
+    }
+  };
 
   return (
     <div className="chat-container">

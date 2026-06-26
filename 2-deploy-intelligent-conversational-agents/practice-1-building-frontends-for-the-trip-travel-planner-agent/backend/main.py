@@ -4,9 +4,10 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, Query
 from langchain_openai import ChatOpenAI
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
-from langchain.memory import ChatMessageHistory
+from langchain_core.chat_history import BaseChatMessageHistory
+from langchain_core.messages import BaseMessage
 from langchain_core.runnables.history import RunnableWithMessageHistory
-from langchain.schema.output_parser import StrOutputParser
+from langchain_core.output_parsers import StrOutputParser
 from pydantic import BaseModel
 import uuid
 from fastapi.middleware.cors import CORSMiddleware
@@ -31,6 +32,16 @@ app = FastAPI(title="Stateful Travel & Trip Planner Agent")
 
 
 # Task1 : Enable CORS for secure frontend-backend communication on localhost.
+# Allow requests from Vite and common React dev ports
+origins = ["http://localhost:5173", "http://localhost:3000"]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # -------------------------------
 # LLM Setup
@@ -53,6 +64,27 @@ prompt = ChatPromptTemplate.from_messages([
 # -------------------------------
 # Session Memory Store
 # -------------------------------
+
+class ChatMessageHistory(BaseChatMessageHistory):
+    """Simple in-memory chat message history."""
+    
+    def __init__(self):
+        self._messages: list[BaseMessage] = []
+    
+    @property
+    def messages(self) -> list[BaseMessage]:
+        return self._messages
+    
+    @messages.setter
+    def messages(self, value: list[BaseMessage]) -> None:
+        self._messages = value
+    
+    def add_message(self, message: BaseMessage) -> None:
+        self._messages.append(message)
+    
+    def clear(self) -> None:
+        self._messages = []
+
 store = {}
 
 def get_session_history(session_id: str) -> ChatMessageHistory:
@@ -115,4 +147,4 @@ async def chat(payload: ChatInput):
 # -------------------------------
 if __name__ == "__main__":
     
-    uvicorn.run("stateful_trip_agent:app", host="0.0.0.0", port=8000)
+    uvicorn.run("main:app", host="0.0.0.0", port=8000)
