@@ -15,9 +15,8 @@ export async function streamChatMessage(
 ): Promise<void> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
  
-// Task 3 - Add Authorization header with Bearer token
-
-
+  // Add Authorization header with Bearer token
+  headers['Authorization'] = `Bearer ${token}`;
 
   const response = await fetch(API_URL, {
     method: 'POST',

@@ -1,0 +1,10 @@
+# npm-generated files
+
+build/
+dist/
+wheels/
+node_modules
+
+# Virtual environments
+.venv
+.env

@@ -5,10 +5,13 @@ import ChatComponent from "./ChatComponent";
 const ROLE_NAMESPACE = import.meta.env.VITE_AUTH0_ROLE_NAMESPACE || "https://stateful-agent.com/roles";
 
 function App() {
- 
-// Task 2 - Use Auth0 hook to get authentication state and user info
-// Task 2 - Determine if the user has the 'admin' role
-
+  const { isAuthenticated, loginWithRedirect, logout, user } = useAuth0();
+  
+  // Extract roles from the user object
+  const roles = user?.[ROLE_NAMESPACE] || [];
+  const isAdmin = roles.includes('admin');
+  const isUser = roles.includes('user');
+  const hasAccess = isAdmin || isUser;
 
   return (
     <div>
@@ -31,7 +34,7 @@ function App() {
       {/* MAIN VIEW */}
       <main style={{marginTop:40, display:'flex', flexDirection:'column', alignItems:'center'}}>
         {!isAuthenticated && (
-          <h2 style={{color:'#445'}}>Hi, Welcome to Trip and Travel Agent </h2>
+          <h2 style={{color:'#445'}}>Please log in to access the chat.</h2>
         )}
         {isAuthenticated && isAdmin && (
           <div className="admin-message">
@@ -39,7 +42,13 @@ function App() {
             <p>You are logged in as an <strong>Admin</strong>.</p>
           </div>
         )}
-        {isAuthenticated && !isAdmin && <ChatComponent getAccessTokenSilently={getAccessTokenSilently} />}
+        {isAuthenticated && isUser && !isAdmin && <ChatComponent />}
+        {isAuthenticated && !hasAccess && (
+          <h2 style={{ color: '#445' }}>
+            Access denied. You are logged in but do not have permission to use this app.
+            Contact an administrator to assign the <strong>user</strong> or <strong>admin</strong> role.
+          </h2>
+        )}
       </main>
     </div>
   );

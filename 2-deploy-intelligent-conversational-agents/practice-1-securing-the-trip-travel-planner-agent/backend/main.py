@@ -12,7 +12,7 @@ import uuid
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 import uvicorn
-from security.security import validate_token
+from security.security import require_user_role
 # -------------------------------
 # Environment Setup
 # -------------------------------
@@ -96,7 +96,26 @@ def new_session():
     return {"session_id": str(uuid.uuid4())}
 
 
-## Task 3 - Protect the chat endpoint with JWT authentication.
+@app.post("/chat")
+async def chat(
+    chat_input: ChatInput,
+    user_info: dict = Depends(require_user_role)
+) -> StreamingResponse:
+    """Protected chat endpoint — requires valid JWT and 'user' role."""
+    try:
+        # Stream the response from the stateful chain
+        def generate():
+            for chunk in stateful_chain.stream(
+                {"input": chat_input.input},
+                config={"configurable": {"session_id": chat_input.session_id}}
+            ):
+                yield f"data: {chunk}\n\n"
+            yield "data: [DONE]\n\n"
+        
+        return StreamingResponse(generate(), media_type="text/event-stream")
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 # -------------------------------
