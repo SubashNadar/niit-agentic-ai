@@ -1,5 +1,6 @@
 // src/components/ChatComponent.tsx
 import React, { useState, useEffect, useRef } from "react";
+import { useAuth0 } from "@auth0/auth0-react";
 import { v4 as uuidv4 } from "uuid";
 import ReactMarkdown from "react-markdown";
 import { streamChatMessage } from "./apiService";
@@ -22,11 +23,8 @@ const LoadingIndicator = () => (
   </div>
 );
 
-interface ChatComponentProps {
-  getAccessTokenSilently: () => Promise<string>;
-}
-
-const ChatComponent: React.FC<ChatComponentProps> = ({ getAccessTokenSilently }) => {
+const ChatComponent: React.FC = () => {
+  const { getAccessTokenSilently } = useAuth0();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -56,8 +54,11 @@ const ChatComponent: React.FC<ChatComponentProps> = ({ getAccessTokenSilently })
     setMessages((prev) => [...prev, { role: "assistant", content: "" }]);
 
     try {
-      // Get JWT token for authentication
-      const token = await getAccessTokenSilently();
+      const token = await getAccessTokenSilently({
+        authorizationParams: {
+          audience: import.meta.env.VITE_AUTH0_AUDIENCE,
+        },
+      });
       
       await streamChatMessage(input, sessionId, token, (chunk) => {
         // Skip if chunk is "done" or "[done]"

@@ -14,10 +14,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 import uvicorn
 from security.security import validate_token, get_user_email_from_auth0
-from observability import observe, flush_langfuse
+from observability import flush_langfuse, shutdown_tracer
 from callbacks.langfuse_callback import get_langfuse_manager
 # -------------------------------
-# Environment Setup
+# Environment Setup 
 # -------------------------------
 load_dotenv()
 api_key = os.getenv("GEMINI_API_KEY")
@@ -49,13 +49,27 @@ llm = ChatOpenAI(
     model=model_name, 
     api_key=api_key, 
     base_url=base_url, 
-    streaming=True)
+    streaming=True,
+    max_retries=3
+)
 
 # -------------------------------
 # Prompt Template with Memory
 # -------------------------------
+try:
+    manager = get_langfuse_manager()
+    # Fetch prompt 'travel_itinerary', production label
+    lf_prompt = manager._client.get_prompt("travel_itinerary", label="production")
+    system_prompt_str = lf_prompt.prompt
+    # Escape curly braces so LangChain doesn't treat them as missing input variables
+    # (e.g. if the production label still points to an older version with {days}, {budget}, etc.)
+    system_prompt_str = system_prompt_str.replace("{", "{{").replace("}", "}}")
+except Exception as e:
+    print(f"Warning: Failed to fetch prompt 'travel_itinerary' from Langfuse: {e}")
+    system_prompt_str = "You are a helpful travel assistant. Remember the user's trip details, activities, and preferences during this session."
+
 prompt = ChatPromptTemplate.from_messages([
-    ("system", "You are a helpful travel assistant. Remember the user's trip details, activities, and preferences during this session."),
+    ("system", system_prompt_str),
     MessagesPlaceholder(variable_name="chat_history"),
     ("user", "{input}")
 ])
@@ -97,23 +111,49 @@ class ChatInput(BaseModel):
 def setup_langfuse_callback(session_id: str, token_payload: dict) -> Tuple[dict, Optional[Any]]:
     """
     Setup Langfuse callback handler and configure chain execution config.
-    
+
     Args:
         session_id: Session ID for trace grouping
         token_payload: Decoded JWT token payload
-        
+
     Returns:
         Tuple of (config dict, callback_handler) where config is ready for chain execution
     """
-   
+    user_id = token_payload.get("sub", "unknown")
+    user_email = token_payload.get("email")
+
+    raw_token = token_payload.get("_raw_token")
+    if not user_email and raw_token:
+        user_email = get_user_email_from_auth0(raw_token)
+
+    manager = get_langfuse_manager()
+    handler = manager.get_handler()
+    trace_name = "travel-planner-chat"
+
+    config = {
+        "configurable": {"session_id": session_id},
+        "callbacks": [handler],
+        "metadata": {
+            "langfuse_session_id": session_id,
+            "langfuse_user_id": user_email or user_id,
+            "langfuse_trace_name": trace_name,
+            "langfuse_tags": ["travel-planner", "chat"],
+            "session_id": session_id,
+            "user_email": user_email,
+            "user_id": user_id,
+        },
+        "run_name": trace_name,
+        "tags": ["travel-planner", "chat"],
+    }
+
+    return config, handler
 
 
-## Task 2:  Flush Langfuse traces. 
+## Task 2:  Flush Langfuse traces.
 async def flush_langfuse_traces(callback_handler) -> None:
-    """
-    Flush Langfuse traces.
-    """
-   
+    """Flush Langfuse traces after a streamed response completes."""
+    flush_langfuse()
+    get_langfuse_manager().flush()
 
 @app.get("/new-session")
 def new_session():
@@ -148,8 +188,9 @@ async def chat(payload: ChatInput, token_payload: dict = Depends(validate_token)
 
 @app.on_event("shutdown")
 async def shutdown_event():
-    """Flush Langfuse traces on application shutdown."""
+    """Flush Langfuse traces and OpenTelemetry spans on application shutdown."""
     flush_langfuse()
+    shutdown_tracer()
 
 # -------------------------------
 # Run App
