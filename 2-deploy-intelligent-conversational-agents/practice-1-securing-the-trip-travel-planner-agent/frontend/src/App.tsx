@@ -1,14 +1,13 @@
-
-import { useAuth0 } from '@auth0/auth0-react';
+import { useAuth0, User } from '@auth0/auth0-react';
 import ChatComponent from "./ChatComponent";
 
 const ROLE_NAMESPACE = import.meta.env.VITE_AUTH0_ROLE_NAMESPACE || "https://stateful-agent.com/roles";
 
 function App() {
-  const { isAuthenticated, loginWithRedirect, logout, user } = useAuth0();
+  const { isAuthenticated, user, loginWithRedirect, logout, getAccessTokenSilently } = useAuth0();
   
   // Extract roles from the user object
-  const roles = user?.[ROLE_NAMESPACE] || [];
+  const roles: string[] = (user as User)?.[ROLE_NAMESPACE] as string[] || [];
   const isAdmin = roles.includes('admin');
   const isUser = roles.includes('user');
   const hasAccess = isAdmin || isUser;

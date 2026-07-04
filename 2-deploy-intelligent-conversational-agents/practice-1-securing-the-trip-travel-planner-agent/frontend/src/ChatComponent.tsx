@@ -53,15 +53,22 @@ const ChatComponent: React.FC = () => {
     const assistantIndex = messages.length + 1;
     setMessages((prev) => [...prev, { role: "assistant", content: "" }]);
 
+    let token: any;
     try {
-
-      const token = await getAccessTokenSilently({
-        authorizationParams: {
-          audience: import.meta.env.VITE_AUTH0_AUDIENCE,
+      token = await getAccessTokenSilently({ audience: import.meta.env.VITE_AUTH0_AUDIENCE } as any);
+    } catch (error) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          content: "⚠️ Please log in again. Your session has expired or token retrieval failed.",
         },
-      });
+      ]);
+      setIsLoading(false);
+      return;
+    }
 
-
+    try {
       await streamChatMessage(input, sessionId, token, (chunk) => {
 
         const normalizedChunk = chunk.toLowerCase().replace(/[\[\]]/g, '');
