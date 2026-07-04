@@ -14,6 +14,13 @@ By the end, your app will be fully observable: you'll see traces, spans, token u
 ## Problem Statement
 
 Implement observability in your existing FastAPI + LangChain application using two complementary approaches: the `@observe` decorator with OpenTelemetry spans for security operations, and the Langfuse Callback Handler for comprehensive chain tracing with session/user metadata.  
+
+### Setup & Authentication Requirements
+Ensure you have configured your environment variables in both the `frontend/.env` and `backend/.env` files with your Auth0 credentials:
+- `AUTH0_DOMAIN` / `VITE_AUTH0_DOMAIN`: Your Auth0 tenant domain.
+- `API_AUDIENCE` / `VITE_AUTH0_AUDIENCE`: The API audience identifier.
+- `AUTH0_ROLE_NAMESPACE` / `VITE_AUTH0_ROLE_NAMESPACE`: The custom namespace used to assign roles to users.
+
 You will complete **two main tasks**:
 
 ---

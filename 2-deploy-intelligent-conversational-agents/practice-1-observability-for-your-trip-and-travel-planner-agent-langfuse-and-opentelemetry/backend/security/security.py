@@ -130,3 +130,17 @@ def validate_token(token: str = Depends(oauth2_scheme)) -> Dict[str, Any]:
     
     payload["_raw_token"] = token
     return payload
+
+def validate_admin(token_payload: dict = Depends(validate_token)) -> dict:
+    """
+    Ensure the validated user has the 'admin' role.
+    """
+    namespace = os.getenv("AUTH0_ROLE_NAMESPACE", "https://stateful-agent.com/roles")
+    roles = token_payload.get(namespace, [])
+    if "admin" not in roles:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin privileges required."
+        )
+    return token_payload
+

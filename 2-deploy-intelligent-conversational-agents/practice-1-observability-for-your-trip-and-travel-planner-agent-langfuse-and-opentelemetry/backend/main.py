@@ -13,23 +13,27 @@ import uuid
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 import uvicorn
-from security.security import validate_token, get_user_email_from_auth0
+from security.security import validate_token, get_user_email_from_auth0, validate_admin
 from observability import flush_langfuse, shutdown_tracer
 from callbacks.langfuse_callback import get_langfuse_manager
 # -------------------------------
 # Environment Setup 
 # -------------------------------
-load_dotenv()
+load_dotenv(override=True)
 api_key = os.getenv("GEMINI_API_KEY")
 model_name = os.getenv("GEMINI_MODEL_NAME")
 base_url = os.getenv("GEMINI_BASE_URL")
 
-if not api_key:
-    raise ValueError("GEMINI_API_KEY not found in .env file.")
-if not model_name:
-    raise ValueError("GEMINI_MODEL_NAME not found in .env file.")
-if not base_url:
-    raise ValueError("GEMINI_BASE_URL not found in .env file.")
+auth0_domain = os.getenv("AUTH0_DOMAIN")
+api_audience = os.getenv("API_AUDIENCE")
+role_namespace = os.getenv("AUTH0_ROLE_NAMESPACE")
+
+if not api_key or not model_name or not base_url:
+    raise ValueError("GEMINI environment variables (API_KEY, MODEL_NAME, BASE_URL) must be set in .env")
+
+if not auth0_domain or not api_audience or not role_namespace:
+    raise ValueError("Auth0 environment variables (AUTH0_DOMAIN, API_AUDIENCE, AUTH0_ROLE_NAMESPACE) must be set in .env")
+
 # -------------------------------
 # Initialize FastAPI App
 # -------------------------------
@@ -159,6 +163,11 @@ async def flush_langfuse_traces(callback_handler) -> None:
 def new_session():
     """Generate a new chat session ID."""
     return {"session_id": str(uuid.uuid4())}
+
+@app.get("/admin")
+def admin_only_endpoint(token_payload: dict = Depends(validate_admin)):
+    """An endpoint only accessible by admins."""
+    return {"message": "Welcome, Admin!", "user_data": token_payload}
 
 @app.post("/chat")
 async def chat(payload: ChatInput, token_payload: dict = Depends(validate_token)):
