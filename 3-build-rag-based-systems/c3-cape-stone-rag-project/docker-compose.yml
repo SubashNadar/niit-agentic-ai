@@ -1,0 +1,48 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: researchhub
+      POSTGRES_PASSWORD: researchhub
+      POSTGRES_DB: researchhub
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U researchhub -d researchhub"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # GROBID is a Phase-2 ingestion dependency (see STRATEGY.md §1) — not called by any MVP
+  # code path. Gated behind a profile so `docker compose up` never pulls its large image
+  # by default; opt in explicitly with `docker compose --profile ingestion up`.
+  grobid:
+    image: lfoppiano/grobid:0.8.0
+    profiles: ["ingestion"]
+    ports:
+      - "8070:8070"
+
+  backend:
+    build:
+      context: ./src/backend
+      dockerfile: Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://researchhub:researchhub@postgres:5432/researchhub
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      MCP_SERVER_URL: ${MCP_SERVER_URL:-}
+    ports:
+      - "8000:8000"
+    # Local-dev convenience only: runs migrations then serves. Render instead runs
+    # `alembic upgrade head` once via preDeployCommand (render.yaml) and this image's
+    # CMD stays serve-only there — keeps "run migrations" from happening twice per
+    # deploy (once via preDeployCommand, once via CMD) or racing across instances.
+    command: sh -c "uv run alembic upgrade head && uv run uvicorn app.main:app --host 0.0.0.0 --port 8000"
+
+volumes:
+  pgdata:

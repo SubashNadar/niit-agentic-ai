@@ -1,0 +1,13 @@
+# --- ResearchHub: appended by backend/infra build pass ---
+.env
+.env.local
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+.next/
+.vercel/
+*.db
+.pytest_cache/
+.ruff_cache/
+*.egg-info/

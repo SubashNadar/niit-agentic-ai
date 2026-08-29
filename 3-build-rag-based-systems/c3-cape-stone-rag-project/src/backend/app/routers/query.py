@@ -1,0 +1,138 @@
+"""POST /api/v1/query (non-streaming) and POST /api/v1/query/stream (SSE).
+
+Both endpoints share the same underlying routing/retrieval/generation/guardrail service
+functions (app/services/routing, retrieval, generation, guardrails) so the two can never
+silently diverge in behavior — only in whether the answer is assembled incrementally
+(stream) or all at once (non-stream) before being returned.
+"""
+
+import logging
+
+from fastapi import APIRouter, Request
+from fastapi.responses import StreamingResponse
+from sqlalchemy import select
+
+from app.db.models.escalation import Escalation
+from app.db.models.paper import Paper
+from app.dependencies import AppSettings, DbSession
+from app.schemas.query import QueryRequest, QueryResponse, RouteUsed, SourceOut
+from app.services.generation.synthesizer import build_citation_drafts, synthesize_full_answer
+from app.services.guardrails.pipeline import filter_relevant_chunks, run_post_generation_guardrails
+from app.services.retrieval.embeddings import embed_text
+from app.services.retrieval.sql_retriever import (
+    candidate_paper_ids,
+    keyword_search_chunks,
+    resolve_sql_answer,
+)
+from app.services.retrieval.vector_retriever import reciprocal_rank_fusion, vector_search_chunks
+from app.services.routing.router import route_query
+from app.services.streaming.stream_query import stream_query
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/api/v1/query", tags=["query"])
+
+
+def _paper_titles(db, paper_ids: list[int]) -> dict[int, str]:
+    if not paper_ids:
+        return {}
+    stmt = select(Paper.paper_id, Paper.title).where(Paper.paper_id.in_(paper_ids))
+    rows = db.execute(stmt).all()
+    return {row[0]: row[1] for row in rows}
+
+
+@router.post("", response_model=QueryResponse)
+def query(payload: QueryRequest, db: DbSession, settings: AppSettings) -> QueryResponse:
+    decision = route_query(payload.query, settings)
+
+    if decision.route == "CLARIFY":
+        return QueryResponse(
+            answer=(
+                "I'm not confident enough about how to answer that from the corpus. "
+                "Could you clarify which papers, authors, or time range you're "
+                "interested in?"
+            ),
+            citations=[],
+            confidence=decision.confidence,
+            route_used=RouteUsed.CLARIFY,
+            sources=[],
+        )
+
+    if decision.route == "SQL":
+        answer, source_papers = resolve_sql_answer(db, payload.query, decision.entities.years)
+        return QueryResponse(
+            answer=answer,
+            citations=[],
+            confidence=decision.confidence,
+            route_used=RouteUsed.SQL,
+            sources=[
+                SourceOut(paper_id=p.paper_id, title=p.title, score=1.0) for p in source_papers
+            ],
+        )
+
+    paper_ids: list[int] | None = None
+    if decision.route == "HYBRID":
+        paper_ids = candidate_paper_ids(
+            db, decision.entities.years, decision.entities.authors, decision.entities.topics
+        )
+
+    query_embedding = embed_text(payload.query, settings)
+    dense_results = vector_search_chunks(db, query_embedding, paper_ids=paper_ids, limit=30)
+    sparse_results = keyword_search_chunks(db, payload.query, paper_ids=paper_ids, limit=30)
+    fused = reciprocal_rank_fusion(dense_results, sparse_results, top_n=8)
+    filtered_chunks, _relevance_result = filter_relevant_chunks(
+        fused, settings.relevance_floor_score
+    )
+
+    score_by_chunk_id = {str(c.chunk_id): s for c, s in fused}
+    titles = _paper_titles(db, [c.paper_id for c in filtered_chunks])
+    sources = [
+        SourceOut(
+            paper_id=c.paper_id,
+            title=titles.get(c.paper_id, "Unknown"),
+            score=round(score_by_chunk_id.get(str(c.chunk_id), 0.0), 4),
+        )
+        for c in filtered_chunks
+    ]
+
+    answer = synthesize_full_answer(payload.query, filtered_chunks, settings)
+    citation_drafts = build_citation_drafts(filtered_chunks)
+    retrieved_paper_ids = {c.paper_id for c in filtered_chunks}
+    verified_citations, pipeline_result = run_post_generation_guardrails(
+        answer, citation_drafts, retrieved_paper_ids, decision.route
+    )
+
+    if pipeline_result.escalate:
+        db.add(
+            Escalation(
+                conversation=[{"role": "user", "content": payload.query}],
+                final_answer_attempt=answer,
+                retrieved_sources=[s.model_dump() for s in sources],
+                failed_guardrails=pipeline_result.failed_guardrails,
+                routing_trace={"route": decision.route, "confidence": decision.confidence},
+                suggested_reviewer_expertise=[],
+            )
+        )
+        db.commit()
+
+    return QueryResponse(
+        answer=answer,
+        citations=verified_citations,
+        confidence=pipeline_result.final_confidence,
+        route_used=RouteUsed(decision.route),
+        sources=sources,
+    )
+
+
+@router.post("/stream")
+async def query_stream(
+    payload: QueryRequest, request: Request, db: DbSession, settings: AppSettings
+):
+    async def event_source():
+        for sse_line in stream_query(db, payload.query, settings):
+            if await request.is_disconnected():
+                logger.info("Client disconnected mid-stream; aborting generation.")
+                break
+            yield sse_line
+
+    return StreamingResponse(event_source(), media_type="text/event-stream")
