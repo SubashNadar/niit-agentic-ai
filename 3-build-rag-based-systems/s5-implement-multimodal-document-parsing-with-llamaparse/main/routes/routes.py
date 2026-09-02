@@ -1,5 +1,8 @@
 """API routes for diet counselling assistant with metadata filtering."""
 import logging
+import os
+import tempfile
+from pathlib import Path
 from typing import List, Optional, Dict, Any
 from fastapi import APIRouter, HTTPException, UploadFile, File
 from pydantic import BaseModel, Field, field_validator
@@ -10,6 +13,9 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 rag_service = RAGService()
+
+ALLOWED_EXTENSIONS = {".pdf", ".txt", ".md"}
+MAX_UPLOAD_SIZE_BYTES = 10 * 1024 * 1024  # 10MB
 
 
 class QueryRequest(BaseModel):
@@ -140,21 +146,49 @@ async def upload_document(file: UploadFile = File(...)):
     Returns:
         Processing result with document count
     """
-    logger.info("Upload document (boilerplate)")
+    logger.info(f"Received upload request: filename={file.filename}")
 
-    # TODO: Validate the uploaded file and process it for indexing.
-    # HINT: Validate filename and file extension (e.g., allow .pdf/.txt/.md).
-    # HINT: Enforce a max upload size (e.g., 10MB) and return HTTP 400 when exceeded.
-    # HINT: Persist the uploaded bytes somewhere accessible to your processing logic
-    #       (temporary file, object storage, etc.).
-    # HINT: Call your document processing/indexing service and return:
-    #   - message: str
-    #   - documents_indexed: int
-    # HINT: Ensure cleanup of any temporary artifacts you create.
-    # Your code here:
-    raise NotImplementedError(
-        "upload_document endpoint is not implemented yet. Please complete the implementation."
-    )
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="A filename is required.")
+
+    extension = Path(file.filename).suffix.lower()
+    if extension not in ALLOWED_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"File type '{extension}' is not allowed. "
+                f"Allowed types: {', '.join(sorted(ALLOWED_EXTENSIONS))}"
+            ),
+        )
+
+    contents = await file.read()
+    if len(contents) > MAX_UPLOAD_SIZE_BYTES:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"File size exceeds the maximum allowed size of "
+                f"{MAX_UPLOAD_SIZE_BYTES // (1024 * 1024)}MB."
+            ),
+        )
+
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix=extension, delete=False) as tmp_file:
+            tmp_file.write(contents)
+            tmp_path = tmp_file.name
+
+        result = rag_service.process_document(tmp_path, original_filename=file.filename)
+
+        return UploadResponse(
+            message=result.get("message", "Document processed successfully"),
+            documents_indexed=result.get("documents_indexed", 0),
+        )
+    except Exception as e:
+        logger.error(f"Error processing uploaded document: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Error processing document: {str(e)}")
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            os.unlink(tmp_path)
 
 
 @router.post(

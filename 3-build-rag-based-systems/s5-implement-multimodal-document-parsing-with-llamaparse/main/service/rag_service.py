@@ -6,7 +6,7 @@ from typing import List, Optional, Dict, Any, Tuple
 
 from dotenv import load_dotenv
 from llama_parse import LlamaParse
-from llama_index.core import VectorStoreIndex, Document, Settings
+from llama_index.core import VectorStoreIndex, Document, Settings, StorageContext
 from llama_index.core.schema import TextNode
 from llama_index.embeddings.azure_openai import AzureOpenAIEmbedding
 from llama_index.llms.azure_openai import AzureOpenAI
@@ -236,25 +236,87 @@ class RAGService:
         Returns:
             Dictionary with processing results including node statistics
         """
-        logger.info("Processing document (boilerplate): %s", pdf_path)
+        logger.info("Processing document: %s", pdf_path)
 
-        # TODO: Process the document and index it into the vector store, then return a result dict.
-        # HINT: Ensure services are initialized (LLM, embedding model, semantic chunker, etc.)
-        # HINT: Build metadata using `get_file_metadata(pdf_path)`
-        # HINT: If `original_filename` is provided, override `source`/`file_path` and re-extract
-        #       diet tags using `extract_diet_metadata_from_filename(original_filename)`
-        # HINT: Parse the PDF into plain text/markdown (extract tables/images if present)
-        # HINT: Turn the parsed content into nodes/chunks and attach metadata to each node
-        # HINT: Create/load the vector store using `create_vector_store(...)`
-        # HINT: Create or load a `VectorStoreIndex`, then insert nodes into it
-        # HINT: Return a dict like:
-        #   - message: str
-        #   - documents_indexed: int
-        #   - optional: total_nodes/text_nodes/table_nodes/image_nodes, file_path, etc.
-        # Your code here:
-        raise NotImplementedError(
-            "process_document method is not implemented yet. Please complete the implementation."
+        if not self._initialized:
+            self.initialize()
+
+        # Build base metadata (source, file_path, file_extension, file_size, diet tags)
+        metadata = get_file_metadata(pdf_path)
+        if original_filename:
+            metadata["source"] = original_filename
+            metadata["file_path"] = original_filename
+            metadata.update(extract_diet_metadata_from_filename(original_filename))
+
+        source_name = metadata["source"]
+
+        # Parse the PDF into markdown/text
+        full_text = load_documents(pdf_path)
+
+        # --- Text nodes (semantic chunking) ---
+        text_nodes = self.semantic_chunker.process(full_text, metadata=metadata)
+
+        # --- Table nodes ---
+        tables = find_markdown_tables(full_text)
+        table_markdowns = [table_md for _, _, table_md in tables]
+        table_nodes = (
+            build_nodes_from_tables(
+                source_name=source_name,
+                table_markdowns=table_markdowns,
+                llm=self.llm,
+                additional_metadata=metadata,
+            )
+            if table_markdowns
+            else []
         )
+
+        # --- Image nodes ---
+        image_nodes: List[TextNode] = []
+        with tempfile.TemporaryDirectory() as image_dir:
+            images = extract_images_from_pdf(pdf_path, image_dir)
+            for image_record in images:
+                caption = generate_caption(image_record["path"])
+                image_metadata = dict(metadata)
+                image_metadata["content_type"] = "image_caption"
+                image_metadata["page"] = image_record["page"]
+                image_metadata["image_index"] = image_record["image_index"]
+                image_nodes.append(TextNode(text=caption, metadata=image_metadata))
+
+        all_nodes: List[TextNode] = [*text_nodes, *table_nodes, *image_nodes]
+
+        # --- Create/load the vector store and index, then insert the nodes ---
+        vector_store = create_vector_store(embed_dim=1536)
+
+        if self.index is None:
+            try:
+                Settings.embed_model = self.embed_model
+                self.index = VectorStoreIndex.from_vector_store(
+                    vector_store=vector_store,
+                    embed_model=self.embed_model,
+                )
+            except Exception as e:
+                logger.info(f"No existing index found, creating a new one: {e}")
+                storage_context = StorageContext.from_defaults(vector_store=vector_store)
+                self.index = VectorStoreIndex.from_documents(
+                    [],
+                    storage_context=storage_context,
+                    embed_model=self.embed_model,
+                )
+
+        self.index.insert_nodes(all_nodes)
+        self._index_loaded = True
+
+        result = {
+            "message": f"Successfully indexed {len(all_nodes)} document chunk(s)",
+            "documents_indexed": len(all_nodes),
+            "text_nodes": len(text_nodes),
+            "table_nodes": len(table_nodes),
+            "image_nodes": len(image_nodes),
+            "source": source_name,
+            "file_path": metadata.get("file_path"),
+        }
+        logger.info(result["message"])
+        return result
     
     def query(
         self,

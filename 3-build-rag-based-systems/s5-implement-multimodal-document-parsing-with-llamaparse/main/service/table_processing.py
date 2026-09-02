@@ -14,27 +14,49 @@ from llama_index.llms.azure_openai import AzureOpenAI
 logger = logging.getLogger(__name__)
 
 
+def _fallback_table_summary(table_md: str) -> str:
+    """Build a simple deterministic summary when the LLM call fails."""
+    lines = [line for line in table_md.strip().splitlines() if line.strip()]
+    if not lines:
+        return "Table with no readable content."
+
+    header_cells = [cell.strip() for cell in lines[0].strip("|").split("|") if cell.strip()]
+    row_count = max(len(lines) - 2, 0)  # minus header + separator rows
+
+    if header_cells:
+        return f"Table with columns: {', '.join(header_cells)} ({row_count} data row(s))."
+    return f"Table containing {row_count} data row(s)."
+
+
 def summarize_table(llm: AzureOpenAI, table_md: str) -> str:
     """
     Summarize a markdown table into a natural language description.
-    
+
     Args:
         llm: The language model instance
         table_md: Markdown table string
-        
+
     Returns:
         Single-sentence summary of the table
     """
-    logger.info("Summarizing table (boilerplate)")
+    logger.info("Summarizing table")
 
-    # TODO: Summarize the markdown table into a single-sentence natural language summary.
-    # HINT: Use the provided `llm` to generate the summary text.
-    # HINT: Keep the summary concise and factual (include key figures/relationships).
-    # HINT: Decide how you want to handle model/content-filter failures (retry/fallback).
-    # Your code here:
-    raise NotImplementedError(
-        "summarize_table method is not implemented yet. Please complete the implementation."
+    prompt = (
+        "Summarize the following markdown table in one concise, factual sentence. "
+        "Include key figures or relationships, especially any nutritional or dietary "
+        "information.\n\n"
+        f"{table_md}\n\nSummary:"
     )
+
+    try:
+        response = llm.complete(prompt)
+        summary = getattr(response, "text", str(response)).strip()
+        if not summary:
+            raise ValueError("LLM returned an empty summary")
+        return summary
+    except Exception as e:
+        logger.warning(f"Table summarization failed, using fallback summary: {e}")
+        return _fallback_table_summary(table_md)
 
 
 def build_nodes_from_tables(
@@ -55,18 +77,20 @@ def build_nodes_from_tables(
     Returns:
         List of TextNode objects with table summaries
     """
-    logger.info("Building nodes from tables (boilerplate)")
+    logger.info(f"Building nodes from {len(table_markdowns)} table(s)")
 
-    # TODO: Create TextNode objects from table markdowns.
-    # HINT: For each table markdown:
-    #   - create a summary using `summarize_table(llm, table_md)`
-    #   - create a TextNode(text=summary, metadata=...)
-    # HINT: Include at least these metadata fields:
-    #   - source: source_name
-    #   - content_type: "table_summary"
-    #   - table_index: incremental index
-    # HINT: Merge `additional_metadata` into each node's metadata if provided.
-    # Your code here:
-    raise NotImplementedError(
-        "build_nodes_from_tables method is not implemented yet. Please complete the implementation."
-    )
+    nodes: List[TextNode] = []
+    for table_index, table_md in enumerate(table_markdowns):
+        summary = summarize_table(llm, table_md)
+
+        metadata: Dict[str, Any] = {
+            "source": source_name,
+            "content_type": "table_summary",
+            "table_index": table_index,
+        }
+        if additional_metadata:
+            metadata.update(additional_metadata)
+
+        nodes.append(TextNode(text=summary, metadata=metadata))
+
+    return nodes
