@@ -7,7 +7,7 @@ from typing import Optional, Dict, Any, List
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 
-# TODO: Import your service here
+from main.services.vectorstore_service import get_vectorstore_service
 
 logger = logging.getLogger(__name__)
 
@@ -74,27 +74,33 @@ async def upload_data(request: UploadDataRequest):
     - **metadata**: Optional metadata (e.g., document name, category, etc.)
     """
     try:
-        # TODO: Get your service instance here
-        
-        # TODO: Prepare metadata (merge doc_id into metadata if needed)
-        
-        # TODO: Call your service method to add the document
-        
-        # TODO: Replace the placeholder below with actual document_id from service call
-        document_id = None
-        
-        # Return success response
+        service = get_vectorstore_service()
+
+        metadata = dict(request.metadata or {})
+        metadata["doc_id"] = request.doc_id
+
+        document_id = service.add_document(request.content, metadata)
+
         return UploadDataResponse(
             success=True,
             message="Document added successfully",
             document_id=document_id
         )
+    except ValueError as e:
+        logger.error(f"Validation error during upload: {e}")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    except ConnectionError as e:
+        logger.error(f"Database connection error during upload: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Vectorstore is currently unavailable",
+        )
     except Exception as e:
-        # TODO: Add specific exception handling here
-        # Handle different types of exceptions (ValidationError, ValueError, ConnectionError, etc.)
-        # Log errors appropriately using logger
-        # Return appropriate HTTP status codes and error messages using HTTPException
-        pass
+        logger.error(f"Failed to upload document: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to upload document",
+        )
 
 
 @router.post("/query", response_model=QueryResponse)
@@ -106,27 +112,33 @@ async def query_vectorstore(request: QueryRequest):
     - **top_k**: Number of results to return (1-10, default: 1)
     """
     try:
-        # TODO: Get your service instance here
-        
-        # TODO: Call your service method to query the vectorstore
-        
-        # TODO: Replace the placeholder below with actual results from service call
-        results = []
-        
-        # TODO: Transform service results into QueryResult objects
-        
-        query_results = []
-        
-        # Return success response
+        service = get_vectorstore_service()
+
+        results = service.query(request.query, top_k=request.top_k)
+
+        query_results = [
+            QueryResult(content=r["content"], metadata=r["metadata"])
+            for r in results
+        ]
+
         return QueryResponse(
             success=True,
             query=request.query,
             results=query_results,
             count=len(query_results)
         )
+    except ValueError as e:
+        logger.error(f"Validation error during query: {e}")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    except ConnectionError as e:
+        logger.error(f"Database connection error during query: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Vectorstore is currently unavailable",
+        )
     except Exception as e:
-        # TODO: Add specific exception handling here
-        # Handle different types of exceptions (ValidationError, ValueError, ConnectionError, etc.)
-        # Log errors appropriately using logger
-        # Return appropriate HTTP status codes and error messages using HTTPException
-        pass
+        logger.error(f"Failed to query vectorstore: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to query vectorstore",
+        )

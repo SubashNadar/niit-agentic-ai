@@ -2,7 +2,22 @@
 
 from langchain_core.documents import Document
 
-# LangChain Documents to seed the vectorstore with initial data 
+# Plain-text automotive sentences used by embedding_setup.py to demonstrate
+# embedding generation and storage.
+SAMPLE_SENTENCES = [
+    "The 2024 EcoSport Hybrid features a 2.5L hybrid engine paired with an "
+    "electronic continuously variable transmission for smooth power delivery.",
+    "Adaptive cruise control uses radar and camera sensors to maintain a safe "
+    "following distance on the highway.",
+    "The vehicle's regenerative braking system recovers energy during "
+    "deceleration and improves overall brake pad longevity.",
+    "Dealers recommend an annual calibration of the lane-keeping assist "
+    "cameras to ensure accurate driver-assistance performance.",
+    "Base, Premium, and Luxury trims are available with financing options "
+    "starting at 2.9% APR for qualified buyers.",
+]
+
+# LangChain Documents to seed the vectorstore with initial data
 SAMPLE_DOCUMENTS = [
     Document(
         page_content=(

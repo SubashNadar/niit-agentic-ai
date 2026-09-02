@@ -5,7 +5,9 @@ Service module for managing vectorstore operations.
 import logging
 from typing import List, Optional
 
-# TODO: Import necessary modules here (Document, PGVector, AzureOpenAIEmbeddings, etc.)
+from langchain_core.documents import Document
+from langchain_openai import AzureOpenAIEmbeddings
+from langchain_postgres import PGVector
 
 from main.config import load_config
 
@@ -24,107 +26,91 @@ class VectorstoreService:
     def _initialize_embeddings(self):
         """Initialize Azure OpenAI embeddings."""
         try:
-            # TODO: Initialize Azure OpenAI embeddings using config values
-            # Access config values from self.config (azure_endpoint, azure_embedding_deployment, azure_api_key, api_version)
-            # Log success message
-            # Return the embeddings object
-            pass
+            embeddings = AzureOpenAIEmbeddings(
+                azure_endpoint=self.config["azure_endpoint"],
+                azure_deployment=self.config["azure_embedding_deployment"],
+                api_key=self.config["azure_api_key"],
+                api_version=self.config["api_version"],
+            )
+            logger.info("Azure OpenAI embeddings initialized successfully")
+            return embeddings
         except Exception as e:
-            # TODO: Add exception handling here
-            # Log error appropriately
-            # Re-raise the exception
-            pass
-    
+            logger.error(f"Failed to initialize embeddings: {e}")
+            raise
+
     def _initialize_vectorstore(self):
         """Initialize PGVector store."""
         try:
-            # TODO: Initialize PGVector store
-            # Use self.embeddings, collection_name from self.config, and database_url from self.config
-            # Log success message
-            # Return the vectorstore object
-            pass
+            vectorstore = PGVector(
+                embeddings=self.embeddings,
+                collection_name=self.config["collection_name"],
+                connection=self.config["database_url"],
+            )
+            logger.info("PGVector store initialized successfully")
+            return vectorstore
         except Exception as e:
-            # TODO: Add exception handling here
-            # Log error appropriately
-            # Re-raise the exception
-            pass
-    
+            logger.error(f"Failed to initialize vectorstore: {e}")
+            raise
+
     def add_document(self, content: str, metadata: Optional[dict] = None) -> str:
         """
         Add a single document to the vectorstore.
-        
+
         Args:
             content: The text content to add
             metadata: Optional metadata dictionary
-            
+
         Returns:
             Document ID of the inserted document
         """
         try:
-            # TODO: Create a Document object with content and metadata
-            
-            # TODO: Add the document to the vectorstore using self.vectorstore
-            
-            # TODO: Get the document ID from the result
-            
-            # TODO: Log success message with document ID
-            
-            # TODO: Return the document ID
-            pass
+            document = Document(page_content=content, metadata=metadata or {})
+            ids = self.vectorstore.add_documents([document])
+            document_id = ids[0]
+            logger.info(f"Document added successfully with id: {document_id}")
+            return document_id
         except Exception as e:
-            # TODO: Add exception handling here
-            # Log error appropriately
-            # Re-raise the exception
-            pass
-    
+            logger.error(f"Failed to add document: {e}")
+            raise
+
     def add_documents(self, documents: List) -> List[str]:
         """
         Add multiple documents to the vectorstore.
-        
+
         Args:
             documents: List of Document objects
-            
+
         Returns:
             List of document IDs
         """
         try:
-            # TODO: Add documents to the vectorstore using self.vectorstore
-            
-            # TODO: Get the list of document IDs from the result
-            
-            # TODO: Log success message with number of documents added
-            
-            # TODO: Return the list of document IDs
-            pass
+            ids = self.vectorstore.add_documents(documents)
+            logger.info(f"Added {len(ids)} document(s) successfully")
+            return ids
         except Exception as e:
-            # TODO: Add exception handling here
-            # Log error appropriately
-            # Re-raise the exception
-            pass
-    
+            logger.error(f"Failed to add documents: {e}")
+            raise
+
     def query(self, query_text: str, top_k: int = 1) -> List[dict]:
         """
         Query the vectorstore for similar documents.
-        
+
         Args:
             query_text: The search query
             top_k: Number of results to return
-            
+
         Returns:
             List of result dictionaries with content and metadata
         """
         try:
-            # TODO: Perform similarity search using self.vectorstore
-            
-            # TODO: Transform results into list of dictionaries with "content" and "metadata" keys
-            
-            # TODO: Return the list of result dictionaries
-            pass
+            results = self.vectorstore.similarity_search(query_text, k=top_k)
+            return [
+                {"content": doc.page_content, "metadata": doc.metadata}
+                for doc in results
+            ]
         except Exception as e:
-            # TODO: Add exception handling here
-            # Log error appropriately
-            # Re-raise the exception
-            pass
+            logger.error(f"Query failed: {e}")
+            raise
 
 
 # Global service instance (singleton pattern)
@@ -134,8 +120,7 @@ _vectorstore_service: Optional[VectorstoreService] = None
 def get_vectorstore_service() -> VectorstoreService:
     """Get or create the global vectorstore service instance."""
     global _vectorstore_service
-    # TODO: Implement singleton pattern
-    # Check if _vectorstore_service is None, if so create a new instance
-    # Return the service instance
-    pass
+    if _vectorstore_service is None:
+        _vectorstore_service = VectorstoreService()
+    return _vectorstore_service
 
