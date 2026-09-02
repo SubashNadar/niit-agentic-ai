@@ -144,85 +144,76 @@ async def query_rag(request: QueryRequest):
         14. Return QueryResponse with all data
         15. Handle HTTPException and general exceptions separately
     """
-    # TODO: Step 1 - Get app state and increment counter
-    # Get app_state using get_app_state()
-    # Increment app_state.total_queries
-    
+    app_state = get_app_state()
+    app_state.total_queries += 1
+
     try:
-        # TODO: Step 2 - Validate RAG pipeline components
-        # Check if app_state.rag_chain and app_state.retriever are not None
-        # If either is None, raise HTTPException with:
-        #   - status_code: status.HTTP_503_SERVICE_UNAVAILABLE
-        #   - detail: "RAG pipeline not initialized"
-        
-        # TODO: Step 3 - Determine top_k value
-        # If request.top_k is provided, use it; otherwise use app_state.config['top_k']
-        # Store in variable k
-        
-        # TODO: Step 4 - Create or get retriever
-        # If request.top_k is provided:
-        #   - Create custom retriever from app_state.vectorstore.as_retriever()
-        #   - Use search_type="similarity" and search_kwargs={"k": k}
-        # Otherwise, use app_state.retriever
-        
-        # TODO: Step 5 - Execute query
-        # Call query_with_error_handling() with:
-        #   - app_state.rag_chain
-        #   - retriever (from step 4)
-        #   - request.question
-        # Store result
-        
-        # TODO: Step 6 - Check query result status
-        # If result["status"] is not "success":
-        #   - Raise HTTPException with:
-        #     * status_code: status.HTTP_500_INTERNAL_SERVER_ERROR
-        #     * detail: result.get('error', 'Query processing failed')
-        
-        # TODO: Step 7 - Extract answer and update metrics
-        # Get answer from result["answer"]
-        # Add retrieved_chunks count to app_state.total_chunks_retrieved
-        
-        # TODO: Step 8 - Format sources
-        # Initialize empty sources list
-        # If request.include_sources is True and "sources" in result:
-        #   - Create list of SourceDocument objects from result["sources"]
-        #   - Extract: source, chunk_id (as string), content (remove "..." from content_preview)
-        #   - Set relevance_score to None
-        
-        # TODO: Step 9 - Build metadata dictionary
-        # Create metadata dict with:
-        #   - chunks_retrieved: from result
-        #   - top_k: k value
-        #   - model: app_state.config['azure_llm_deployment']
-        #   - has_sources: boolean (len(sources) > 0)
-        #   - graceful_failure: from result quality_metrics
-        
-        # TODO: Step 10 - Update success metrics
-        # Increment app_state.successful_queries
-        
-        # TODO: Step 11 - Return QueryResponse
-        # Return QueryResponse with:
-        #   - question: request.question
-        #   - answer: answer from step 7
-        #   - sources: sources list from step 8
-        #   - metadata: metadata dict from step 9
-        #   - timestamp: datetime.now().isoformat()
-        
-        # Placeholder - remove this line once you implement the function
-        raise NotImplementedError("TODO: Implement query_rag() function")
-        
+        if app_state.rag_chain is None or app_state.retriever is None:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="RAG pipeline not initialized",
+            )
+
+        k = request.top_k if request.top_k is not None else app_state.config['top_k']
+
+        if request.top_k is not None:
+            retriever = app_state.vectorstore.as_retriever(
+                search_type="similarity",
+                search_kwargs={"k": k},
+            )
+        else:
+            retriever = app_state.retriever
+
+        result = query_with_error_handling(app_state.rag_chain, retriever, request.question)
+
+        if result["status"] != "success":
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=result.get('error', 'Query processing failed'),
+            )
+
+        answer = result["answer"]
+        app_state.total_chunks_retrieved += result.get("retrieved_chunks", 0)
+
+        sources = []
+        if request.include_sources and "sources" in result:
+            sources = [
+                SourceDocument(
+                    source=src["source"],
+                    chunk_id=str(src["chunk_id"]),
+                    content=src["content_preview"].removesuffix("..."),
+                    relevance_score=None,
+                )
+                for src in result["sources"]
+            ]
+
+        metadata = {
+            "chunks_retrieved": result.get("retrieved_chunks", 0),
+            "top_k": k,
+            "model": app_state.config['azure_llm_deployment'],
+            "has_sources": len(sources) > 0,
+            "graceful_failure": result.get("quality_metrics", {}).get("graceful_failure", False),
+        }
+
+        app_state.successful_queries += 1
+
+        return QueryResponse(
+            question=request.question,
+            answer=answer,
+            sources=sources,
+            metadata=metadata,
+            timestamp=datetime.now().isoformat(),
+        )
+
     except HTTPException:
-        # TODO: Step 12 - Handle HTTPException
-        # Increment app_state.failed_queries
-        # Re-raise the exception
+        app_state.failed_queries += 1
         raise
     except Exception as e:
-        # TODO: Step 13 - Handle general exceptions
-        # Increment app_state.failed_queries
-        # Raise HTTPException with:
-        #   - status_code: status.HTTP_500_INTERNAL_SERVER_ERROR
-        #   - detail: f"Query processing failed: {str(e)}"
-        raise
+        app_state.failed_queries += 1
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Query processing failed: {str(e)}",
+        )
 
 
 @router.post("/retrieve", response_model=RetrievalResponse, tags=["Retrieval"])
@@ -252,45 +243,40 @@ async def retrieve_chunks(request: RetrievalRequest):
         7. Return RetrievalResponse with chunks and metadata
         8. Handle exceptions with appropriate HTTPException
     """
-    # TODO: Step 1 - Get app state
-    # Get app_state using get_app_state()
-    
+    app_state = get_app_state()
+
     try:
-        # TODO: Step 2 - Determine top_k value
-        # Use request.top_k if provided, otherwise use app_state.config['top_k']
-        # Store in variable k
-        
-        # TODO: Step 3 - Create retriever
-        # Create retriever from app_state.vectorstore.as_retriever()
-        # Use search_type="similarity" and search_kwargs={"k": k}
-        
-        # TODO: Step 4 - Retrieve documents
-        # Invoke retriever with request.query
-        # Store documents in variable
-        
-        # TODO: Step 5 - Format chunks for response
-        # Create list of SourceDocument objects from retrieved documents:
-        #   - source: from doc.metadata.get('source', 'Unknown')
-        #   - chunk_id: from doc.metadata.get('chunk_id', 'N/A') as string
-        #   - content: from doc.page_content
-        #   - relevance_score: None
-        
-        # TODO: Step 6 - Return response
-        # Return RetrievalResponse with:
-        #   - query: request.query
-        #   - chunks: chunks list from step 5
-        #   - count: length of chunks list
-        #   - timestamp: datetime.now().isoformat()
-        
-        # Placeholder - remove this line once you implement the function
-        raise NotImplementedError("TODO: Implement retrieve_chunks() function")
-        
+        k = request.top_k if request.top_k is not None else app_state.config['top_k']
+
+        retriever = app_state.vectorstore.as_retriever(
+            search_type="similarity",
+            search_kwargs={"k": k},
+        )
+
+        docs = retriever.invoke(request.query)
+
+        chunks = [
+            SourceDocument(
+                source=doc.metadata.get('source', 'Unknown'),
+                chunk_id=str(doc.metadata.get('chunk_id', 'N/A')),
+                content=doc.page_content,
+                relevance_score=None,
+            )
+            for doc in docs
+        ]
+
+        return RetrievalResponse(
+            query=request.query,
+            chunks=chunks,
+            count=len(chunks),
+            timestamp=datetime.now().isoformat(),
+        )
+
     except Exception as e:
-        # TODO: Step 7 - Handle exceptions
-        # Raise HTTPException with:
-        #   - status_code: status.HTTP_500_INTERNAL_SERVER_ERROR
-        #   - detail: f"Retrieval failed: {str(e)}"
-        raise
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Retrieval failed: {str(e)}",
+        )
 
 
 @router.get("/", tags=["General"])

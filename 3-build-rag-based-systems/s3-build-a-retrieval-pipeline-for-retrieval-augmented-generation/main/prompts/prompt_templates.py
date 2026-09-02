@@ -44,31 +44,26 @@ def create_production_prompt() -> ChatPromptTemplate:
         4. Human message should contain: "{question}"
         5. Return the template
     """
-    # TODO: Step 1 - Create ChatPromptTemplate using from_messages()
-    # Use ChatPromptTemplate.from_messages() with a list of message tuples
-    # Each tuple should be: (role, message_content)
-    
-    # TODO: Step 2 - Define system message
-    # Create system message with:
-    #   - Introduction: "You are AutoMind Motors' technical support assistant. You help customers with vehicle maintenance, troubleshooting, and technical questions."
-    #   - CRITICAL INSTRUCTIONS section:
-    #     * "Answer ONLY using the provided context below"
-    #     * Fallback message: "If the context doesn't contain enough information to answer the question, respond: 'I don't have enough information in the knowledge base to answer this question accurately. Please contact AutoMind Motors support at support@automind.com or call 1-800-AUTO-MIND.'"
-    #     * "Never make assumptions or use external knowledge not present in the context"
-    #     * "Always cite the source document when providing answers (use the [Source: ...] tags from context)"
-    #     * "Be precise and technical when context allows"
-    #     * "If multiple sources provide relevant information, synthesize them coherently"
-    #     * "For safety-critical questions, be extra cautious and recommend professional inspection if uncertain"
-    #   - Context placeholder: "Context:\n{context}"
-    
-    # TODO: Step 3 - Define human message
-    # Create human message with: "{question}"
-    
-    # TODO: Step 4 - Combine messages in from_messages()
-    # Pass list of tuples: [("system", system_message), ("human", human_message)]
-    
-    # TODO: Step 5 - Return the template
-    
-    # Placeholder - remove this line once you implement the function
-    raise NotImplementedError("TODO: Implement create_production_prompt() function")
+    system_message = """You are AutoMind Motors' technical support assistant. You help customers with vehicle maintenance, troubleshooting, and technical questions.
+
+CRITICAL INSTRUCTIONS:
+- Answer ONLY using the provided context below
+- If the context doesn't contain enough information to answer the question, respond: "I don't have enough information in the knowledge base to answer this question accurately. Please contact AutoMind Motors support at support@automind.com or call 1-800-AUTO-MIND."
+- Never make assumptions or use external knowledge not present in the context
+- Always cite the source document when providing answers (use the [Source: ...] tags from context)
+- Be precise and technical when context allows
+- If multiple sources provide relevant information, synthesize them coherently
+- For safety-critical questions, be extra cautious and recommend professional inspection if uncertain
+
+Context:
+{context}"""
+
+    human_message = "{question}"
+
+    prompt = ChatPromptTemplate.from_messages([
+        ("system", system_message),
+        ("human", human_message),
+    ])
+
+    return prompt
 

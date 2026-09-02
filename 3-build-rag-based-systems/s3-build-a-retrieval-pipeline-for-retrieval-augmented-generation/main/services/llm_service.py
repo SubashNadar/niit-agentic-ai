@@ -46,23 +46,19 @@ def initialize_llm(config: Dict[str, Any]) -> AzureChatOpenAI:
         4. In the except block, re-raise the exception
     """
     try:
-        # TODO: Step 1 - Create AzureChatOpenAI instance
-        # Initialize the LLM with parameters from config dictionary
-        # Remember to set:
-        #   - azure_endpoint
-        #   - azure_deployment  
-        #   - api_key
-        #   - api_version
-        #   - temperature=0.1 (for factual accuracy)
-        #   - max_tokens=1000
-        
-        # TODO: Step 2 - Return the initialized LLM instance
-        
-        # Placeholder - remove this line once you implement the function
-        raise NotImplementedError("TODO: Implement initialize_llm() function")
-        
+        llm = AzureChatOpenAI(
+            azure_endpoint=config['azure_endpoint'],
+            azure_deployment=config['azure_llm_deployment'],
+            api_key=config['azure_api_key'],
+            api_version=config['api_version'],
+            temperature=0.1,
+            max_tokens=1000,
+        )
+        logger.info(f"LLM initialized (deployment: {config['azure_llm_deployment']})")
+
+        return llm
+
     except Exception as e:
-        # TODO: Step 3 - Handle errors
-        # Re-raise the exception
+        logger.error(f"Failed to initialize LLM: {e}", exc_info=True)
         raise
 

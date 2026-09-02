@@ -54,57 +54,56 @@ def query_with_error_handling(
         11. Calculate quality metrics (has_answer, cited_sources, graceful_failure, contact_provided)
         12. In except block, set error details
     """
-    # TODO: Step 1 - Initialize result dictionary
-    # Include: query, timestamp (ISO format using datetime.now().isoformat()), status ("unknown")
-    # This dictionary will be used throughout the function and returned at the end
-    
+    result: Dict[str, Any] = {
+        "query": query,
+        "timestamp": datetime.now().isoformat(),
+        "status": "unknown",
+    }
+
     try:
-        # TODO: Step 2 - Validate input query
-        # Check if query is empty or less than 3 characters after stripping
-        # If invalid, set status to "failed", add error message, and return result
-        
-        # TODO: Step 3 - Retrieve relevant documents
-        # Invoke the retriever with the query
-        # Store the number of retrieved chunks in result
-        
-        # TODO: Step 4 - Extract source information
-        # Create a list of dictionaries with source metadata:
-        #   - source: from doc.metadata.get('source', 'Unknown')
-        #   - chunk_id: from doc.metadata.get('chunk_id', 'N/A')
-        #   - content_preview: first 200 characters of doc.page_content + "..."
-        # Store this list in result["sources"]
-        
-        # TODO: Step 5 - Execute RAG chain
-        # Invoke the rag_chain with the query
-        
-        # TODO: Step 6 - Validate response
-        # Check if response is empty or only whitespace
-        # If empty, set status to "failed", add error message, and return result
-        
-        # TODO: Step 7 - Set success status and answer
-        # Store the response in result["answer"]
-        # Set result["status"] to "success"
-        
-        # TODO: Step 8 - Calculate quality metrics
-        # Create a dictionary with:
-        #   - has_answer: boolean (response length > 0)
-        #   - cited_sources: boolean (check if "Source" appears in response)
-        #   - graceful_failure: boolean (check if "don't have enough information" in lowercase response)
-        #   - contact_provided: boolean (check if support email or phone number in response)
-        # Store in result["quality_metrics"]
-        
-        # TODO: Step 9 - Return the result dictionary
-        
-        # Placeholder - remove this line once you implement the function
-        raise NotImplementedError("TODO: Implement query_with_error_handling() function")
-        
+        if not query or len(query.strip()) < 3:
+            result["status"] = "failed"
+            result["error"] = "Query must be at least 3 characters long"
+            return result
+
+        retrieved_docs = retriever.invoke(query)
+        result["retrieved_chunks"] = len(retrieved_docs)
+
+        result["sources"] = [
+            {
+                "source": doc.metadata.get('source', 'Unknown'),
+                "chunk_id": doc.metadata.get('chunk_id', 'N/A'),
+                "content_preview": doc.page_content[:200] + "...",
+            }
+            for doc in retrieved_docs
+        ]
+
+        response = rag_chain.invoke(query)
+
+        if not response or not response.strip():
+            result["status"] = "failed"
+            result["error"] = "RAG chain returned an empty response"
+            return result
+
+        result["answer"] = response
+        result["status"] = "success"
+
+        response_lower = response.lower()
+        result["quality_metrics"] = {
+            "has_answer": len(response) > 0,
+            "cited_sources": "Source" in response,
+            "graceful_failure": "don't have enough information" in response_lower,
+            "contact_provided": "support@automind.com" in response_lower or "1-800-auto-mind" in response_lower,
+        }
+
+        return result
+
     except Exception as e:
-        # TODO: Step 10 - Handle errors
-        # Set result["status"] to "failed"
-        # Set result["error"] with error message (str(e))
-        # Set result["error_type"] with exception type name (type(e).__name__)
-        # Return the result dictionary (do not raise - return the error result)
-        raise
+        logger.error(f"Query execution failed: {e}", exc_info=True)
+        result["status"] = "failed"
+        result["error"] = str(e)
+        result["error_type"] = type(e).__name__
+        return result
 
 
 def evaluate_response(result: Dict[str, Any]) -> None:
@@ -117,7 +116,15 @@ def evaluate_response(result: Dict[str, Any]) -> None:
     Args:
         result: Query result dictionary from query_with_error_handling()
     """
-    # TODO: Log the result dictionary
-    # Placeholder - remove this line once you implement the function
-    raise NotImplementedError("TODO: Implement evaluate_response() function")
+    logger.info(f"Query: {result.get('query')}")
+    logger.info(f"Status: {result.get('status')}")
+    logger.info(f"Retrieved chunks: {result.get('retrieved_chunks', 0)}")
+
+    if result.get("status") == "success":
+        quality_metrics = result.get("quality_metrics", {})
+        logger.info(f"Quality metrics: {quality_metrics}")
+        for source in result.get("sources", []):
+            logger.info(f"  Source: {source.get('source')} (Chunk ID: {source.get('chunk_id')})")
+    else:
+        logger.warning(f"Error: {result.get('error')} ({result.get('error_type', 'N/A')})")
 

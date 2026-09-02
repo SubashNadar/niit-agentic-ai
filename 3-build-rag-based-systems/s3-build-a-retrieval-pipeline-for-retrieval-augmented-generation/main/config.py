@@ -6,6 +6,7 @@ import os
 import logging
 import sys
 from typing import Dict, Any
+from urllib.parse import quote_plus
 from dotenv import load_dotenv
 
 
@@ -62,7 +63,10 @@ def load_config() -> Dict[str, Any]:
         logger.error(f"Missing required database configuration: {', '.join(missing)}")
         raise ValueError(f"Missing required database configuration: {', '.join(missing)}")
     
-    database_url = f"postgresql+psycopg://{db_user}:{db_password}@{db_host}:{db_port}/{db_name}"
+    database_url = (
+        f"postgresql+psycopg://{quote_plus(db_user)}:{quote_plus(db_password)}"
+        f"@{db_host}:{db_port}/{db_name}"
+    )
     
     config = {
         'database_url': database_url,

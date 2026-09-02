@@ -47,25 +47,20 @@ def initialize_embeddings(config: Dict[str, Any]) -> AzureOpenAIEmbeddings:
         5. In the except block, re-raise the exception
     """
     try:
-        # TODO: Step 1 - Create AzureOpenAIEmbeddings instance
-        # Initialize with parameters from config dictionary:
-        #   - azure_endpoint
-        #   - azure_deployment
-        #   - api_key
-        #   - api_version
-        
-        # TODO: Step 2 - Test embedding generation
-        # Call embed_query() with a test string (e.g., "test")
-        # Store the result in a variable
-        
-        # TODO: Step 3 - Return the embeddings instance
-        
-        # Placeholder - remove this line once you implement the function
-        raise NotImplementedError("TODO: Implement initialize_embeddings() function")
-        
+        embeddings = AzureOpenAIEmbeddings(
+            azure_endpoint=config['azure_endpoint'],
+            azure_deployment=config['azure_embedding_deployment'],
+            api_key=config['azure_api_key'],
+            api_version=config['api_version'],
+        )
+
+        test_result = embeddings.embed_query("test")
+        logger.info(f"Embedding model initialized (test vector length: {len(test_result)})")
+
+        return embeddings
+
     except Exception as e:
-        # TODO: Step 4 - Handle errors
-        # Re-raise the exception
+        logger.error(f"Failed to initialize embeddings: {e}", exc_info=True)
         raise
 
 
@@ -101,20 +96,17 @@ def setup_vectorstore(config: Dict[str, Any], embeddings: AzureOpenAIEmbeddings)
         4. In the except block, re-raise the exception
     """
     try:
-        # TODO: Step 1 - Create PGVector instance
-        # Initialize with:
-        #   - connection: from config['database_url']
-        #   - embeddings: the embeddings parameter
-        #   - collection_name: from config['collection_name']
-        #   - use_jsonb: True
-        
-        # TODO: Step 2 - Return the vectorstore instance
-        
-        # Placeholder - remove this line once you implement the function
-        raise NotImplementedError("TODO: Implement setup_vectorstore() function")
-        
+        vectorstore = PGVector(
+            connection=config['database_url'],
+            embeddings=embeddings,
+            collection_name=config['collection_name'],
+            use_jsonb=True,
+        )
+        logger.info(f"Vectorstore connected to collection '{config['collection_name']}'")
+
+        return vectorstore
+
     except Exception as e:
-        # TODO: Step 3 - Handle errors
-        # Re-raise the exception
+        logger.error(f"Failed to set up vectorstore: {e}", exc_info=True)
         raise
 

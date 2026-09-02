@@ -44,30 +44,17 @@ def format_docs(docs: List[Document]) -> str:
         9. Join all chunks with "\n\n---\n\n" separator
         10. Return the formatted string
     """
-    # TODO: Step 1 - Check if docs list is empty
-    # If empty, return "No relevant context found."
-    
-    # TODO: Step 2 - Initialize list for formatted chunks
-    
-    # TODO: Step 3 - Iterate through documents
-    # Use enumerate starting at 1 to get index numbers
-    
-    # TODO: Step 4 - Extract metadata from each document
-    # Get source from doc.metadata.get('source', 'Unknown')
-    # Get chunk_id from doc.metadata.get('chunk_id', 'N/A')
-    # Get content from doc.page_content
-    
-    # TODO: Step 5 - Format each chunk
-    # Format: "[Source N: source | Chunk ID: chunk_id]\ncontent"
-    # Append to formatted_chunks list
-    
-    # TODO: Step 6 - Join all formatted chunks
-    # Use "\n\n---\n\n" as separator
-    
-    # TODO: Step 7 - Return the formatted string
-    
-    # Placeholder - remove this line once you implement the function
-    raise NotImplementedError("TODO: Implement format_docs() function")
+    if not docs:
+        return "No relevant context found."
+
+    formatted_chunks = []
+    for i, doc in enumerate(docs, 1):
+        source = doc.metadata.get('source', 'Unknown')
+        chunk_id = doc.metadata.get('chunk_id', 'N/A')
+        content = doc.page_content
+        formatted_chunks.append(f"[Source {i}: {source} | Chunk ID: {chunk_id}]\n{content}")
+
+    return "\n\n---\n\n".join(formatted_chunks)
 
 
 def build_rag_chain(
@@ -109,24 +96,21 @@ def build_rag_chain(
            - Pipe to StrOutputParser()
         4. Return tuple of (rag_chain, retriever)
     """
-    # TODO: Step 1 - Create retriever from vectorstore
-    # Use as_retriever() with:
-    #   - search_type="similarity"
-    #   - search_kwargs={"k": config['top_k']}
-    
-    # TODO: Step 2 - Create prompt template
-    # Call create_production_prompt() function
-    
-    # TODO: Step 3 - Build LCEL chain
-    # Use pipe operator (|) to chain components:
-    #   - Start with dictionary: {"context": retriever | format_docs, "question": RunnablePassthrough()}
-    #   - Pipe to prompt
-    #   - Pipe to llm
-    #   - Pipe to StrOutputParser()
-    # Store in rag_chain variable
-    
-    # TODO: Step 4 - Return tuple of (rag_chain, retriever)
-    
-    # Placeholder - remove this line once you implement the function
-    raise NotImplementedError("TODO: Implement build_rag_chain() function")
+    retriever = vectorstore.as_retriever(
+        search_type="similarity",
+        search_kwargs={"k": config['top_k']},
+    )
+
+    prompt = create_production_prompt()
+
+    rag_chain = (
+        {"context": retriever | format_docs, "question": RunnablePassthrough()}
+        | prompt
+        | llm
+        | StrOutputParser()
+    )
+
+    logger.info("RAG chain built successfully")
+
+    return rag_chain, retriever
 
