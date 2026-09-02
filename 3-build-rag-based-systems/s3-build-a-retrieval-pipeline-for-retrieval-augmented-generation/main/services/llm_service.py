@@ -51,7 +51,6 @@ def initialize_llm(config: Dict[str, Any]) -> AzureChatOpenAI:
             azure_deployment=config['azure_llm_deployment'],
             api_key=config['azure_api_key'],
             api_version=config['api_version'],
-            temperature=0.1,
             max_tokens=1000,
         )
         logger.info(f"LLM initialized (deployment: {config['azure_llm_deployment']})")
