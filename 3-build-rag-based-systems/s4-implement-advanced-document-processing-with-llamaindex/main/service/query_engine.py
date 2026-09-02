@@ -27,12 +27,9 @@ def create_query_engine(index, llm, similarity_top_k=2, filters=None):
     """
     logger.info("Creating query engine...")
     
-    # TODO: Create query engine from the index and return it
-    # HINT: Use the index's as_query_engine() method
-    # HINT: Pass the following parameters:
-    #   - llm: The language model for generating responses
-    #   - similarity_top_k: Number of similar nodes to retrieve
-    #   - filters: Optional metadata filters for targeted retrieval
-    # Your code here:
-    raise NotImplementedError("create_query_engine method is not implemented yet. Please complete the implementation.")
+    return index.as_query_engine(
+        llm=llm,
+        similarity_top_k=similarity_top_k,
+        filters=filters,
+    )
 

@@ -29,14 +29,11 @@ def create_semantic_splitter(embed_model, buffer_size=1, breakpoint_percentile_t
     """
     logger.info("Creating SemanticSplitterNodeParser...")
     
-    # TODO: Create a SemanticSplitterNodeParser instance and return it
-    # HINT: Import and use SemanticSplitterNodeParser from llama_index.core.node_parser
-    # HINT: Pass the following parameters:
-    #   - buffer_size: Number of sentences to include on either side of a split
-    #   - breakpoint_percentile_threshold: Percentile threshold for determining split points
-    #   - embed_model: The embedding model for semantic similarity calculation
-    # Your code here:
-    raise NotImplementedError("create_semantic_splitter method is not implemented yet. Please complete the implementation.")
+    return SemanticSplitterNodeParser(
+        buffer_size=buffer_size,
+        breakpoint_percentile_threshold=breakpoint_percentile_threshold,
+        embed_model=embed_model,
+    )
 
 
 def generate_nodes_from_documents(semantic_splitter, documents: List[Document]) -> List[Any]:
@@ -52,9 +49,5 @@ def generate_nodes_from_documents(semantic_splitter, documents: List[Document]) 
     """
     logger.info("Generating nodes using semantic splitter...")
     
-    # TODO: Generate nodes from documents using the semantic splitter and return them
-    # HINT: Use the semantic_splitter's get_nodes_from_documents() method
-    # HINT: Pass the documents list as the argument
-    # Your code here:
-    raise NotImplementedError("generate_nodes_from_documents method is not implemented yet. Please complete the implementation.")
+    return semantic_splitter.get_nodes_from_documents(documents)
 

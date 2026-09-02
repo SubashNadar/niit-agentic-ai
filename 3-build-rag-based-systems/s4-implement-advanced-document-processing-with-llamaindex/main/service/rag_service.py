@@ -71,37 +71,31 @@ def initialize_services():
         if not all([llm_deployment, llm_api_key, llm_endpoint]):
             raise ValueError("Missing required Azure OpenAI LLM configuration")
         
-        # TODO: Initialize Azure OpenAI LLM
-        # HINT: Create an AzureOpenAI instance and assign it to _llm
-        # HINT: Required parameters:
-        #   - model: Get from 'AZURE_OPENAI_LLM_MODEL' env var (default: 'gpt-4o-mini')
-        #   - deployment_name: Use llm_deployment variable
-        #   - api_key: Use llm_api_key variable
-        #   - azure_endpoint: Use llm_endpoint variable
-        #   - api_version: Get from 'AZURE_OPENAI_API_VERSION' env var (default: '2024-02-15-preview')
-        # Your code here:
-        raise NotImplementedError("Azure OpenAI LLM initialization is not implemented yet. Please complete the implementation.")
-        
-        # TODO: Get embedding deployment name from environment variable
-        # HINT: Use os.getenv('AZURE_OPENAI_EMBEDDING_DEPLOYMENT')
-        # Your code here:
-        embed_deployment = None
-        
-        # TODO: Validate embedding configuration
-        # HINT: Check if embed_deployment, llm_api_key, and llm_endpoint are all present
-        # HINT: Raise ValueError if any are missing with message "Missing required Azure OpenAI Embedding configuration"
-        # Your code here:
-        
-        # TODO: Initialize Azure OpenAI Embedding model
-        # HINT: Create an AzureOpenAIEmbedding instance and assign it to _embed_model
-        # HINT: Required parameters:
-        #   - model: Get from 'AZURE_OPENAI_EMBEDDING_MODEL' env var (default: 'text-embedding-3-small')
-        #   - deployment_name: Use embed_deployment variable
-        #   - api_key: Use llm_api_key variable
-        #   - azure_endpoint: Use llm_endpoint variable
-        #   - api_version: Get from 'AZURE_OPENAI_API_VERSION' env var (default: '2024-02-15-preview')
-        # Your code here:
-        raise NotImplementedError("Azure OpenAI Embedding initialization is not implemented yet. Please complete the implementation.")
+        api_version = os.getenv('AZURE_OPENAI_API_VERSION', '2024-02-15-preview')
+
+        _llm = AzureOpenAI(
+            model=os.getenv('AZURE_OPENAI_LLM_MODEL', 'gpt-4o-mini'),
+            deployment_name=llm_deployment,
+            api_key=llm_api_key,
+            azure_endpoint=llm_endpoint,
+            api_version=api_version,
+            temperature=1,
+        )
+
+        # Get embedding deployment name from environment variable
+        embed_deployment = os.getenv('AZURE_OPENAI_EMBEDDING_DEPLOYMENT')
+
+        # Validate embedding configuration
+        if not all([embed_deployment, llm_api_key, llm_endpoint]):
+            raise ValueError("Missing required Azure OpenAI Embedding configuration")
+
+        _embed_model = AzureOpenAIEmbedding(
+            model=os.getenv('AZURE_OPENAI_EMBEDDING_MODEL', 'text-embedding-3-small'),
+            deployment_name=embed_deployment,
+            api_key=llm_api_key,
+            azure_endpoint=llm_endpoint,
+            api_version=api_version,
+        )
         
         # Verify objects were created successfully
         if _llm is None:
@@ -112,11 +106,11 @@ def initialize_services():
         logger.debug(f"Created LLM instance: {type(_llm).__name__}")
         logger.debug(f"Created Embedding instance: {type(_embed_model).__name__}")
         
-        # TODO: Assign LLM and Embedding models to LlamaIndex Settings
-        # HINT: Use Settings.llm and Settings.embed_model to assign the models globally
-        # HINT: Wrap in try-except to handle any potential errors gracefully
-        # HINT: If assignment fails, it's non-critical - log a warning and continue
-        # Your code here:
+        try:
+            Settings.llm = _llm
+            Settings.embed_model = _embed_model
+        except Exception as e:
+            logger.warning(f"Failed to assign models to LlamaIndex Settings: {e}")
         
         logger.info(f"✓ LLM configured: {os.getenv('AZURE_OPENAI_LLM_MODEL', 'gpt-4o-mini')}")
         logger.info(f"✓ Embedding model configured: {os.getenv('AZURE_OPENAI_EMBEDDING_MODEL', 'text-embedding-3-small')}")
@@ -138,30 +132,30 @@ def load_or_create_index(embed_model) -> VectorStoreIndex:
     """Load existing index from PostgreSQL or create a new one."""
     logger.info("Loading or creating vector index...")
     
-    # TODO: Initialize PGVector store
-    # HINT: Use PGVectorStore.from_params() to create the vector store
-    # HINT: Required parameters from environment variables:
-    #   - database: DB_NAME
-    #   - host: DB_HOST
-    #   - password: DB_PASSWORD
-    #   - port: DB_PORT
-    #   - user: DB_USER
-    #   - table_name: DB_TABLE_NAME
-    #   - embed_dim: 1536 (dimension for text-embedding-3-small)
-    # Your code here:
-    vector_store = None  # Replace with actual implementation
-    
-    # TODO: Create StorageContext from the vector store
-    # HINT: Use StorageContext.from_defaults() and pass the vector_store
-    # Your code here:
-    storage_context = None  # Replace with actual implementation
-    
-    # TODO: Try to load existing index from PostgreSQL, or create a new empty one
-    # HINT: Use try-except block
-    # HINT: In try block: Use VectorStoreIndex.from_vector_store() with vector_store and embed_model
-    # HINT: In except block: Create new VectorStoreIndex with empty nodes=[], storage_context, and embed_model
-    # Your code here:
-    raise NotImplementedError("load_or_create_index method is not implemented yet. Please complete the implementation.")
+    vector_store = PGVectorStore.from_params(
+        database=os.getenv('DB_NAME'),
+        host=os.getenv('DB_HOST'),
+        password=os.getenv('DB_PASSWORD'),
+        port=os.getenv('DB_PORT'),
+        user=os.getenv('DB_USER'),
+        table_name=os.getenv('DB_TABLE_NAME'),
+        embed_dim=1536,
+    )
+
+    storage_context = StorageContext.from_defaults(vector_store=vector_store)
+
+    try:
+        index = VectorStoreIndex.from_vector_store(
+            vector_store, embed_model=embed_model
+        )
+        logger.info("✓ Loaded existing vector index from PostgreSQL")
+    except Exception as e:
+        logger.info(f"No existing index found, creating a new one: {e}")
+        index = VectorStoreIndex(
+            nodes=[], storage_context=storage_context, embed_model=embed_model
+        )
+
+    return index
 
 
 def get_index() -> VectorStoreIndex:
@@ -222,14 +216,16 @@ def add_documents_to_index(documents):
     
     logger.info(f"Adding {len(documents)} document(s) to index with semantic chunking...")
     
-    # TODO: Implement document indexing with semantic chunking
-    # HINT: Steps to complete:
-    #   1. Get embedding model using get_embed_model()
-    #   2. Create semantic splitter using create_semantic_splitter(embed_model)
-    #   3. Generate nodes using generate_nodes_from_documents(semantic_splitter, documents)
-    #   4. Loop through nodes and insert each one using _index.insert(node)
-    # HINT: Use try-except to handle insertion errors
-    # HINT: Return a dictionary with success message: {"message": "Successfully indexed X document(s)"}
-    # Your code here:
-    raise NotImplementedError("add_documents_to_index method is not implemented yet. Please complete the implementation.")
+    embed_model = get_embed_model()
+    semantic_splitter = create_semantic_splitter(embed_model)
+    nodes = generate_nodes_from_documents(semantic_splitter, documents)
+
+    try:
+        for node in nodes:
+            _index.insert(node)
+    except Exception as e:
+        logger.error(f"Failed to insert node(s) into index: {e}", exc_info=True)
+        raise
+
+    return {"message": f"Successfully indexed {len(documents)} document(s)"}
 

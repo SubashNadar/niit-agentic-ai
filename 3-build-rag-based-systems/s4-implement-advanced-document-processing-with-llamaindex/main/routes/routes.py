@@ -157,32 +157,19 @@ async def upload_document(file: UploadFile = File(...)):
         
         logger.info(f"File uploaded: {safe_filename} ({len(content)} bytes)")
         
-        # TODO: Load document using SimpleDirectoryReader
-        # HINT: Create a SimpleDirectoryReader with input_files=[file_path]
-        # HINT: Call load_data() to load the documents
-        # Your code here:
-        documents = None  # Replace with actual implementation
-        
-        # TODO: Get expected metadata for the document
-        # HINT: Use get_file_metadata(safe_filename) to extract metadata from filename
-        # Your code here:
-        expected_metadata = None  # Replace with actual implementation
-        
-        # TODO: Apply metadata to all loaded documents
-        # HINT: Loop through documents and replace each doc.metadata with expected_metadata.copy()
-        # HINT: Use .copy() to avoid sharing the same dictionary reference
-        # Your code here:
-        
-        # TODO: Add documents to the index
-        # HINT: Call add_documents_to_index(documents) to index the documents
-        # HINT: Store the result in a variable
-        # Your code here:
-        result = None  # Replace with actual implementation
-        
-        # TODO: Return UploadResponse with success message and document count
-        # HINT: Use result["message"] and len(documents)
-        # Your code here:
-        raise NotImplementedError("Document upload processing is not implemented yet. Please complete the implementation.")
+        documents = SimpleDirectoryReader(input_files=[file_path]).load_data()
+
+        expected_metadata = get_file_metadata(safe_filename)
+
+        for doc in documents:
+            doc.metadata = expected_metadata.copy()
+
+        result = add_documents_to_index(documents)
+
+        return UploadResponse(
+            message=result["message"],
+            documents_indexed=len(documents),
+        )
         
     except HTTPException:
         raise
@@ -221,28 +208,23 @@ async def query_rag(request: QueryRequest):
     Returns answer and source nodes used for the response.
     """
     try:
-        # TODO: Construct metadata filters if provided
-        # HINT: Initialize metadata_filters as None
-        # HINT: If request.filters is provided:
-        #   1. Create a list of ExactMatchFilter objects for each key-value pair
-        #   2. Wrap them in a MetadataFilters object
-        # Your code here:
-        metadata_filters = None  # Replace with actual implementation
-        
-        # TODO: Get query engine with specified parameters
-        # HINT: Call get_query_engine() with similarity_top_k and filters
-        # Your code here:
-        query_engine = None  # Replace with actual implementation
-        
-        # TODO: Execute the query
-        # HINT: Call query_engine.query() with request.question
-        # Your code here:
-        response = None  # Replace with actual implementation
-        
-        # TODO: Extract the answer from response
-        # HINT: Convert response to string
-        # Your code here:
-        answer = None  # Replace with actual implementation
+        metadata_filters = None
+        if request.filters:
+            metadata_filters = MetadataFilters(
+                filters=[
+                    ExactMatchFilter(key=key, value=value)
+                    for key, value in request.filters.items()
+                ]
+            )
+
+        query_engine = get_query_engine(
+            similarity_top_k=request.similarity_top_k,
+            filters=metadata_filters,
+        )
+
+        response = query_engine.query(request.question)
+
+        answer = str(response)
         
         # Extract source nodes (already implemented)
         source_nodes = []
@@ -259,9 +241,7 @@ async def query_rag(request: QueryRequest):
         else:
             logger.warning("No source nodes retrieved from query")
         
-        # TODO: Return QueryResponse with answer and source_nodes
-        # Your code here:
-        raise NotImplementedError("Query processing is not implemented yet. Please complete the implementation.")
+        return QueryResponse(answer=answer, source_nodes=source_nodes)
         
     except ValueError as e:
         logger.error(f"Validation error: {e}", exc_info=True)
