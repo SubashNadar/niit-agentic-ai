@@ -24,16 +24,19 @@ class ChunkingService:
         """
         self.logger = logger or logging.getLogger(__name__)
         
-        # TODO: Initialize chunking configuration and text splitter.
-        # Expected steps:
-        # 1) If `chunk_size` or `chunk_overlap` is None, load defaults from `load_config()`
-        # 2) Assign `self.chunk_size` and `self.chunk_overlap`
-        # 3) Create `self.text_splitter = RecursiveCharacterTextSplitter(...)`
-        #    with sensible separators and `length_function=len`
-        # Note: Keep this constructor side-effect free except initialization.
+        if chunk_size is None or chunk_overlap is None:
+            config = load_config()
+            chunk_size = chunk_size if chunk_size is not None else config.get('chunk_size', 1000)
+            chunk_overlap = chunk_overlap if chunk_overlap is not None else config.get('chunk_overlap', 200)
+
         self.chunk_size = chunk_size
         self.chunk_overlap = chunk_overlap
-        self.text_splitter = None  # to be set by students
+        self.text_splitter = RecursiveCharacterTextSplitter(
+            chunk_size=self.chunk_size,
+            chunk_overlap=self.chunk_overlap,
+            separators=["\n\n", "\n", ". ", " ", ""],
+            length_function=len,
+        )
         
         self.logger.debug(f"ChunkingService initialized: chunk_size={chunk_size}, overlap={chunk_overlap}")
     
@@ -47,19 +50,23 @@ class ChunkingService:
         Returns:
             List of chunked Document objects
         """
-        # TODO: Implement document chunking.
-        # Expected steps:
-        # 1) Log the number of documents to chunk
-        # 2) Use `self.text_splitter.split_documents(documents)` to create chunks
-        # 3) For each chunk, add metadata such as:
-        #    - "chunk_id" (sequential index)
-        #    - "chunk_identifier" (derive from source_file/source_url + page + chunk_id)
-        #    - "chunk_size" (len of chunk.page_content)
-        #    - "upload_time" (ISO 8601 string)
-        # 4) Return the list of chunked `Document` objects
-        raise NotImplementedError(
-            "chunk_documents() not implemented. Split documents with text_splitter and attach chunk metadata."
-        )
+        self.logger.info(f"Chunking {len(documents)} document(s)")
+
+        chunks = self.text_splitter.split_documents(documents)
+        upload_time = datetime.utcnow().isoformat()
+
+        for i, chunk in enumerate(chunks):
+            source = chunk.metadata.get("source_file") or chunk.metadata.get("source_url") or "unknown"
+            page = chunk.metadata.get("page")
+            identifier = f"{source}_p{page}_c{i}" if page is not None else f"{source}_c{i}"
+
+            chunk.metadata["chunk_id"] = i
+            chunk.metadata["chunk_identifier"] = identifier
+            chunk.metadata["chunk_size"] = len(chunk.page_content)
+            chunk.metadata["upload_time"] = upload_time
+
+        self.logger.info(f"Created {len(chunks)} chunk(s)")
+        return chunks
     
     def chunk_text(self, text: str, metadata: dict = None) -> List[Document]:
         """
@@ -72,12 +79,6 @@ class ChunkingService:
         Returns:
             List of chunked Document objects
         """
-        # TODO: Implement convenience chunking for raw text.
-        # Expected:
-        # - Wrap `text` into a `Document(page_content=text, metadata=metadata or {})`
-        # - Delegate to `self.chunk_documents([doc])`
-        # - Return the result
-        raise NotImplementedError(
-            "chunk_text() not implemented. Wrap text in Document and delegate to chunk_documents."
-        )
+        doc = Document(page_content=text, metadata=metadata or {})
+        return self.chunk_documents([doc])
 

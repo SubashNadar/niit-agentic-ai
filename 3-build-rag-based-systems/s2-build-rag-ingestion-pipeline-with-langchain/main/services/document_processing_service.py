@@ -5,6 +5,7 @@ Handles file type detection and routes to appropriate loader.
 
 import os
 import logging
+from pathlib import Path
 from typing import List, Optional
 from langchain_core.documents import Document
 
@@ -78,19 +79,25 @@ class DocumentProcessingService:
             ValueError: If file type is not supported
             Exception: If processing fails
         """
-        # TODO: Implement file processing.
-        # Expected steps:
-        # 1) Validate `file_path` exists
-        # 2) Detect file type via `detect_file_type`
-        # 3) Route to the appropriate loader service:
-        #    - PDF: `self.pdf_loader.load(file_path)`
-        #    - TXT: `self.text_loader.load(file_path)`
-        #    - HTML/HTM: `self.html_loader.load(file_path)`
-        # 4) Return a list of `Document`
-        # 5) Raise informative errors for missing files or unsupported types
-        raise NotImplementedError(
-            "process_file() not implemented. Validate path, detect type, route to loader, return List[Document]."
-        )
+        if not os.path.exists(file_path):
+            raise FileNotFoundError(f"File not found: {file_path}")
+
+        file_type = detect_file_type(file_path)
+
+        try:
+            if file_type == "pdf":
+                return self.pdf_loader.load(file_path)
+            elif file_type == "txt":
+                return self.text_loader.load(file_path)
+            elif file_type == "html":
+                return self.html_loader.load(file_path)
+            else:
+                raise ValueError(f"Unsupported file type for: {file_path}")
+        except (FileNotFoundError, ValueError):
+            raise
+        except Exception as e:
+            self.logger.error(f"Failed to process file {file_path}: {e}", exc_info=True)
+            raise
     
     def process_url(self, url: str, header_template: Optional[dict] = None) -> List[Document]:
         """
@@ -106,14 +113,12 @@ class DocumentProcessingService:
         Raises:
             Exception: If processing fails
         """
-        # TODO: Implement URL processing.
-        # Expected:
-        # - Use `self.web_loader.load(url, header_template)` to fetch and parse
-        # - Return a list of `Document`
-        # - Add basic logging and error handling
-        raise NotImplementedError(
-            "process_url() not implemented. Use web_loader.load(url, header_template) and return List[Document]."
-        )
+        try:
+            self.logger.info(f"Processing URL: {url}")
+            return self.web_loader.load(url, header_template)
+        except Exception as e:
+            self.logger.error(f"Failed to process URL {url}: {e}", exc_info=True)
+            raise
     
     def process_directory(self, directory: str, recursive: bool = False) -> List[Document]:
         """
@@ -126,13 +131,19 @@ class DocumentProcessingService:
         Returns:
             List of Document objects from all processed files
         """
-        # TODO: Implement directory processing.
-        # Expected:
-        # - Validate directory exists
-        # - Iterate over supported files (optionally recursively)
-        # - Use `self.process_file` for each file
-        # - Collect and return all `Document` objects
-        raise NotImplementedError(
-            "process_directory() not implemented. Validate dir, iterate supported files (optional recursion), aggregate results."
-        )
+        if not os.path.exists(directory):
+            raise FileNotFoundError(f"Directory not found: {directory}")
+
+        pattern = "**/*" if recursive else "*"
+        all_documents: List[Document] = []
+
+        for path in sorted(Path(directory).glob(pattern)):
+            if path.is_file() and is_supported_file(str(path)):
+                try:
+                    all_documents.extend(self.process_file(str(path)))
+                except Exception as e:
+                    self.logger.error(f"Skipping file {path} due to error: {e}", exc_info=True)
+
+        self.logger.info(f"Processed directory {directory}: {len(all_documents)} document(s) loaded")
+        return all_documents
 

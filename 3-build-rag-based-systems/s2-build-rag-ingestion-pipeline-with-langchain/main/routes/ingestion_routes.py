@@ -119,20 +119,24 @@ class QueryResponse(BaseModel):
 @router.get("/", response_model=dict)
 async def root():
     """Root endpoint with API information."""
-    # TODO: Implement API info response.
-    # Expected:
-    # - Return a dict with name, version, description, and list of endpoints
-    raise NotImplementedError("root() not implemented. Return API info dictionary.")
+    return {
+        "name": "Smart Auto Advisor - RAG Ingestion API",
+        "version": "1.0.0",
+        "description": "API for uploading documents and querying the vector database.",
+        "endpoints": {
+            "GET /api/v1/": "API information",
+            "GET /api/v1/documents": "List uploaded documents",
+            "POST /api/v1/upload": "Upload a document and generate embeddings",
+            "POST /api/v1/query": "Query the vector database",
+        },
+    }
 
 
 @router.get("/documents", response_model=List[DocumentInfo])
 async def list_documents():
     """List all uploaded documents."""
-    # TODO: Implement list documents.
-    # Expected:
-    # - Read files in DOCUMENTS_DIR filtered by ALLOWED_EXT
-    # - Map to List[DocumentInfo]
-    raise NotImplementedError("list_documents() not implemented. Return list of DocumentInfo.")
+    documents = list_documents_in_directory(DOCUMENTS_DIR, allowed_extensions=ALLOWED_EXT)
+    return [DocumentInfo(**doc) for doc in documents]
 
 
 @router.post("/upload", response_model=UploadResponse)
@@ -143,13 +147,30 @@ async def upload_document(file: UploadFile = File(...)):
     
     - **file**: Document file to upload
     """
-    # TODO: Implement single file upload and processing.
-    # Expected:
-    # - Validate file (extension and size)
-    # - Save uploaded file to DOCUMENTS_DIR (timestamped)
-    # - Run InjectionPipelineService().process_file(file_path)
-    # - Build and return UploadResponse; handle HTTPException and general errors
-    raise NotImplementedError("upload_document() not implemented. Validate, save, process, and return UploadResponse.")
+    validate_and_prepare_upload(file)
+
+    try:
+        filename, file_path = await save_uploaded_file(file, DOCUMENTS_DIR)
+
+        pipeline = InjectionPipelineService()
+        result = pipeline.process_file(file_path)
+
+        if result["status"] == "error":
+            raise HTTPException(status_code=500, detail=result["message"])
+
+        return UploadResponse(
+            filename=filename,
+            size=os.path.getsize(file_path),
+            saved_path=file_path,
+            message=result["message"],
+            chunks_created=result["chunks_created"],
+            embeddings_stored=result["embeddings_stored"],
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Failed to upload document: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.post("/query", response_model=QueryResponse)
@@ -160,13 +181,22 @@ async def query_vectorstore(request: QueryRequest):
     - **query**: The search query text
     - **top_k**: Number of results to return (default: 5)
     """
-    # TODO: Implement vector database query.
-    # Expected:
-    # - Initialize QueryService()
-    # - Call similarity_search(request.query, top_k=request.top_k)
-    # - Results are tuples: (Document, distance_score)
-    # - Map results to List[QueryResult] with content, metadata, and distance
-    # - Build and return QueryResponse(success, query, results, count)
-    # - Handle exceptions: log errors and raise HTTPException(status_code=500)
-    raise NotImplementedError("query_vectorstore() not implemented. Query vector database and return QueryResponse.")
+    try:
+        query_service = QueryService()
+        results = query_service.similarity_search(request.query, top_k=request.top_k)
+
+        query_results = [
+            QueryResult(content=doc.page_content, metadata=doc.metadata, distance=score)
+            for doc, score in results
+        ]
+
+        return QueryResponse(
+            success=True,
+            query=request.query,
+            results=query_results,
+            count=len(query_results),
+        )
+    except Exception as e:
+        logger.error(f"Query failed: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
 

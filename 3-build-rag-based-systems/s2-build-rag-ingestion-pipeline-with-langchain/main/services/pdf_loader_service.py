@@ -32,16 +32,22 @@ class PDFLoaderService:
             FileNotFoundError: If file doesn't exist
             Exception: If loading fails
         """
-        # TODO: Implement PDF file loading.
-        # Expected steps:
-        # 1) Validate that `file_path` exists (raise FileNotFoundError if missing)
-        # 2) Initialize `PyPDFLoader(file_path)` and call `loader.load()` to get List[Document]
-        # 3) For each document, attach metadata:
-        #    - "source_file" (os.path.basename(file_path))
-        #    - "file_type" = "pdf"
-        # 4) Return the list of documents and add basic logging/error handling
-        raise NotImplementedError(
-            "load() not implemented. Use PyPDFLoader, attach metadata, and return page Documents."
-        )
+        if not os.path.exists(file_path):
+            raise FileNotFoundError(f"PDF file not found: {file_path}")
+
+        try:
+            self.logger.info(f"Loading PDF file: {file_path}")
+            loader = PyPDFLoader(file_path)
+            documents = loader.load()
+
+            for doc in documents:
+                doc.metadata["source_file"] = os.path.basename(file_path)
+                doc.metadata["file_type"] = "pdf"
+
+            self.logger.info(f"Loaded {len(documents)} page(s) from {file_path}")
+            return documents
+        except Exception as e:
+            self.logger.error(f"Failed to load PDF {file_path}: {e}", exc_info=True)
+            raise
 
 

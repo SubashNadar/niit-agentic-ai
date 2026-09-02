@@ -38,16 +38,22 @@ class TextLoaderService:
             FileNotFoundError: If file doesn't exist
             Exception: If loading fails
         """
-        # TODO: Implement text file loading.
-        # Expected steps:
-        # 1) Validate that `file_path` exists (raise FileNotFoundError if missing)
-        # 2) Initialize `TextLoader(file_path, encoding=self.encoding)` and call `load()` to get List[Document]
-        # 3) For each document, attach metadata:
-        #    - "source_file" (os.path.basename(file_path))
-        #    - "file_type" = "txt"
-        # 4) Return the list of documents and add basic logging/error handling
-        raise NotImplementedError(
-            "load() not implemented. Use TextLoader with configured encoding, add metadata, and return documents."
-        )
+        if not os.path.exists(file_path):
+            raise FileNotFoundError(f"Text file not found: {file_path}")
+
+        try:
+            self.logger.info(f"Loading text file: {file_path}")
+            loader = TextLoader(file_path, encoding=self.encoding)
+            documents = loader.load()
+
+            for doc in documents:
+                doc.metadata["source_file"] = os.path.basename(file_path)
+                doc.metadata["file_type"] = "txt"
+
+            self.logger.info(f"Loaded {len(documents)} document(s) from {file_path}")
+            return documents
+        except Exception as e:
+            self.logger.error(f"Failed to load text file {file_path}: {e}", exc_info=True)
+            raise
 
 

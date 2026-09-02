@@ -19,26 +19,33 @@ class WebLoaderService:
     
     def __init__(self):
         """Initialize the web loader service."""
-        pass
-    
+        self.logger = logger
+
     def _load_single_web_page(self, url: str) -> List[Document]:
         """
         Internal method to load a single web page safely.
-        
+
         Args:
             url: URL of the web page to load
-            
+
         Returns:
             List of Document objects (empty list if loading fails)
         """
-        # TODO: Implement single web page loading.
-        # Expected steps:
-        # 1) Create WebBaseLoader with `web_paths=[url]` and bs4.SoupStrainer to limit parsed content
-        # 2) Call `load()` to get List[Document]
-        # 3) Add basic logging and handle errors gracefully (return [] on failure)
-        raise NotImplementedError(
-            "_load_single_web_page() not implemented. Use WebBaseLoader with SoupStrainer and return documents."
-        )
+        try:
+            self.logger.info(f"Loading web page: {url}")
+            strainer = bs4.SoupStrainer(["p", "h1", "h2", "h3", "h4", "li", "article", "main", "div"])
+            loader = WebBaseLoader(web_paths=[url], bs_kwargs={"parse_only": strainer})
+            documents = loader.load()
+
+            for doc in documents:
+                doc.metadata["source_url"] = url
+                doc.metadata["file_type"] = "web"
+
+            self.logger.info(f"Loaded {len(documents)} document(s) from {url}")
+            return documents
+        except Exception as e:
+            self.logger.error(f"Failed to load web page {url}: {e}", exc_info=True)
+            return []
     
     def load_web_pages(
         self,
@@ -60,25 +67,21 @@ class WebLoaderService:
             # Load multiple URLs
             docs = service.load_web_pages(["https://example.com", "https://another.com"])
         """
-        # TODO: Implement multi-page web loading.
-        # Expected:
-        # - If `source` is None, log and return []
-        # - Normalize to a List[str] of URLs
-        # - Iterate URLs, delegate to `_load_single_web_page(url)`, and aggregate results
-        # - Return aggregated List[Document]
-        raise NotImplementedError(
-            "load_web_pages() not implemented. Normalize URLs, delegate to _load_single_web_page, and aggregate."
-        )
+        if source is None:
+            self.logger.warning("No URL(s) provided to load_web_pages")
+            return []
+
+        urls = [source] if isinstance(source, str) else list(source)
+
+        documents: List[Document] = []
+        for url in urls:
+            documents.extend(self._load_single_web_page(url))
+
+        return documents
 
     def load(self, url: str, header_template: Optional[dict] = None) -> List[Document]:
         """
         Backward-compatible wrapper for existing callers. 'header_template' is ignored.
         """
-        # TODO: Implement wrapper delegation.
-        # Expected:
-        # - Ignore `header_template` for compatibility
-        # - Delegate to `_load_single_web_page(url)` and return its result
-        raise NotImplementedError(
-            "load() not implemented. Delegate to _load_single_web_page(url)."
-        )
+        return self._load_single_web_page(url)
 

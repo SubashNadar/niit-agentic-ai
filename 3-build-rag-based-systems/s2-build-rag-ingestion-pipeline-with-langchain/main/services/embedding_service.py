@@ -35,25 +35,27 @@ class EmbeddingService:
     
     def _initialize_embeddings(self) -> AzureOpenAIEmbeddings:
         """Initialize Azure OpenAI embeddings."""
-        # TODO: Implement embeddings initialization.
-        # Expected:
-        # - Read Azure settings from `self.config`
-        # - Create `AzureOpenAIEmbeddings(...)` with endpoint, deployment, api_key, api_version
-        # - Return the embeddings instance
-        raise NotImplementedError(
-            " _initialize_embeddings() not implemented. Create and return AzureOpenAIEmbeddings using config."
+        self.logger.debug("Initializing AzureOpenAIEmbeddings")
+        return AzureOpenAIEmbeddings(
+            azure_endpoint=self.config['azure_endpoint'],
+            azure_deployment=self.config['azure_embedding_deployment'],
+            api_key=self.config['azure_api_key'],
+            api_version=self.config['api_version'],
         )
     
     def _initialize_vectorstore(self) -> PGVector:
         """Initialize PGVector store."""
-        # TODO: Implement vectorstore initialization.
-        # Expected:
-        # - If `self.vectorstore` exists, return it
-        # - Else, create `PGVector(embeddings=self.embeddings, collection_name=..., connection=...)`
-        # - Assign to `self.vectorstore` and return it
-        raise NotImplementedError(
-            "_initialize_vectorstore() not implemented. Create/return PGVector using embeddings, collection, and DB URL."
+        if self.vectorstore is not None:
+            return self.vectorstore
+
+        self.logger.debug(f"Initializing PGVector store for collection: {self.collection_name}")
+        self.vectorstore = PGVector(
+            embeddings=self.embeddings,
+            collection_name=self.collection_name,
+            connection=self.config['database_url'],
+            use_jsonb=True,
         )
+        return self.vectorstore
     
     def store_documents(self, documents: List[Document]) -> List[str]:
         """
@@ -66,15 +68,19 @@ class EmbeddingService:
         Returns:
             List of document IDs
         """
-        # TODO: Implement vector storage of documents.
-        # Expected:
-        # - Validate input (return [] if empty)
-        # - Get vectorstore via `_initialize_vectorstore()`
-        # - Call `add_documents(documents)` and return IDs
-        # - Add basic logging and error handling
-        raise NotImplementedError(
-            "store_documents() not implemented. Initialize vectorstore and add documents, returning IDs."
-        )
+        if not documents:
+            self.logger.warning("No documents provided to store_documents")
+            return []
+
+        try:
+            self.logger.info(f"Storing {len(documents)} document(s) in collection '{self.collection_name}'")
+            vectorstore = self._initialize_vectorstore()
+            ids = vectorstore.add_documents(documents)
+            self.logger.info(f"Stored {len(ids)} document(s)")
+            return ids
+        except Exception as e:
+            self.logger.error(f"Failed to store documents: {e}", exc_info=True)
+            raise
     
     def get_vectorstore(self) -> PGVector:
         """
@@ -83,10 +89,5 @@ class EmbeddingService:
         Returns:
             PGVector instance
         """
-        # TODO: Return initialized vectorstore.
-        # Expected:
-        # - Delegate to `_initialize_vectorstore()` and return the result
-        raise NotImplementedError(
-            "get_vectorstore() not implemented. Return initialized PGVector via _initialize_vectorstore()."
-        )
+        return self._initialize_vectorstore()
 
