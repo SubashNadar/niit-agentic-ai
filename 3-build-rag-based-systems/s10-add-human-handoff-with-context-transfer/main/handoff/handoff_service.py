@@ -91,7 +91,8 @@ async def evaluate_explicit_user_request(message: str) -> Dict[str, Any]:
     """LLM-based classifier for explicit user request or frustration."""
     llm = Settings.llm
     if llm is None:
-        raise ValueError("LLM is not configured in Settings")
+        logger.warning("Settings.llm is not configured; skipping explicit request evaluation.")
+        return {"trigger": False, "reason": ""}
 
     prompt = (
         "Determine whether the user is explicitly asking to talk to a human, "
