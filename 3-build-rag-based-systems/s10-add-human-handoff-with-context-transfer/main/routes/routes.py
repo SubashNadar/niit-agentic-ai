@@ -7,6 +7,7 @@ import os
 import re
 import logging
 import tempfile
+import asyncio
 from typing import List
 from fastapi import APIRouter, UploadFile, File, HTTPException, BackgroundTasks
 from pydantic import BaseModel, Field, field_validator
@@ -23,6 +24,8 @@ from main.handoff.handoff_service import (
     generate_handoff_reference_id,
     evaluate_explicit_user_request,
     evaluate_confidence_score,
+    FAITHFULNESS_THRESHOLD,
+    RELEVANCE_THRESHOLD,
 )
 import secrets
 import datetime
@@ -184,24 +187,140 @@ async def upload_document(file: UploadFile = File(...)):
 @router.post("/query", response_model=QueryResponse)
 async def query_rag(request: QueryRequest, background_tasks: BackgroundTasks):
     """Query RAG system with evaluation and human handoff logic."""
-    # TODO: Implement query endpoint with handoff logic
-    
-    # 1. Setup: Generate session_id, initialize conversation_flow
-    # 2. RAG Query: Get query engine, execute query, build full_chunks list
-    # 3. Langfuse: Start span, get trace_id
-    # 4. Evaluations: Run faithfulness, relevance, confidence, explicit request checks (all async)
-    # 5. Handoff Decision (priority order):
-    #    - Explicit request → high priority
-    #    - Confidence + risk → high priority
-    #    - Score-based → normal priority
-    # 6. If handoff triggered:
-    #    - Generate reference_id, build handoff_context with all fields
-    #    - Send email via background_tasks
-    #    - Return fallback message with reference_id
-    # 7. Normal response: Format source_nodes (truncate to 200 chars), return answer
-    # 8. Error handling: Wrap in try/except, log errors, raise HTTPException
-    
-    raise NotImplementedError("Query endpoint with handoff logic needs to be implemented")
+    try:
+        # 1. Setup
+        session_id = secrets.token_hex(8)
+        now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        conversation_flow = [
+            {"role": "user", "content": request.question, "timestamp": now_iso}
+        ]
+
+        # 2. RAG query
+        query_engine = get_query_engine()
+        response = query_engine.query(request.question)
+        answer = str(response)
+
+        source_nodes = list(getattr(response, "source_nodes", None) or [])
+        full_chunks = []
+        for node in source_nodes:
+            try:
+                full_chunks.append({"text": node.text, "score": getattr(node, "score", None)})
+            except Exception:
+                continue
+        context = "\n\n".join(chunk["text"] for chunk in full_chunks)
+        no_chunks = len(full_chunks) == 0
+
+        conversation_flow.append(
+            {"role": "assistant", "content": answer, "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()}
+        )
+
+        # 3. Langfuse tracing
+        langfuse = get_langfuse_client()
+        span = langfuse.start_span(
+            name="rag_query",
+            input={"question": request.question},
+            metadata={"session_id": session_id, "user_email": request.user_email},
+        )
+        trace_id = span.trace_id
+
+        # 4. Evaluations (run concurrently)
+        faithfulness_task = asyncio.create_task(
+            evaluate_faithfulness_score(langfuse, trace_id, request.question, context, answer)
+        )
+        relevance_task = asyncio.create_task(
+            evaluate_answer_relevance(langfuse, trace_id, request.question, answer)
+        )
+        confidence_task = asyncio.create_task(evaluate_confidence_score(answer))
+        explicit_task = asyncio.create_task(evaluate_explicit_user_request(request.question))
+
+        faithfulness_score, relevance_score, confidence_result, explicit_result = await asyncio.gather(
+            faithfulness_task, relevance_task, confidence_task, explicit_task
+        )
+
+        span.update(output={"answer": answer})
+        span.end()
+
+        score_result = evaluate_score(
+            faithfulness=faithfulness_score,
+            relevance=relevance_score,
+            user_question=request.question,
+            no_chunks=no_chunks,
+        )
+
+        # 5. Handoff decision (priority order)
+        risk = (
+            no_chunks
+            or faithfulness_score < FAITHFULNESS_THRESHOLD
+            or relevance_score < RELEVANCE_THRESHOLD
+        )
+
+        handoff_triggered = False
+        trigger_reason = None
+        priority = "normal"
+
+        if explicit_result["trigger"]:
+            handoff_triggered = True
+            trigger_reason = explicit_result["reason"]
+            priority = "high"
+        elif confidence_result["trigger"] and risk:
+            handoff_triggered = True
+            trigger_reason = confidence_result["reason"]
+            priority = "high"
+        elif score_result["trigger"]:
+            handoff_triggered = True
+            trigger_reason = score_result["reason"]
+            priority = "normal"
+
+        # 6. Trigger handoff
+        if handoff_triggered:
+            reference_id = generate_handoff_reference_id()
+            handoff_context = {
+                "reference_id": reference_id,
+                "trace_id": trace_id,
+                "timestamp": now_iso,
+                "priority": priority,
+                "trigger_reason": trigger_reason,
+                "user_metadata": {"user_email": request.user_email, "session_id": session_id},
+                "query_history": [request.question],
+                "generated_answer": answer,
+                "evaluation_scores": {
+                    "faithfulness": faithfulness_score,
+                    "relevance": relevance_score,
+                    "confidence": confidence_result.get("confidence"),
+                },
+                "retrieved_chunks": full_chunks,
+                "conversation_flow": conversation_flow,
+            }
+
+            background_tasks.add_task(send_handoff_email, handoff_context)
+
+            logger.info(f"Handoff triggered ({priority}): {trigger_reason} | ref={reference_id}")
+
+            return QueryResponse(
+                answer=(
+                    "I'm not fully confident I can answer this correctly, so I've escalated your "
+                    f"question to our support team. Reference ID: {reference_id}. Someone will "
+                    f"follow up with you at {request.user_email} shortly."
+                ),
+                source_nodes=[],
+            )
+
+        # 7. Normal response
+        formatted_source_nodes = []
+        for chunk in full_chunks:
+            text = chunk["text"]
+            formatted_source_nodes.append({
+                "text": text[:200] + ("..." if len(text) > 200 else ""),
+                "score": chunk["score"],
+            })
+
+        return QueryResponse(answer=answer, source_nodes=formatted_source_nodes)
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error processing query: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to process query")
 
 
 @router.get("/")
