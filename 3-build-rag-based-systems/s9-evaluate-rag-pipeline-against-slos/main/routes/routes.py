@@ -5,6 +5,7 @@ FastAPI route handlers for document upload and querying.
 
 import os
 import re
+import asyncio
 import logging
 import tempfile
 from typing import List
@@ -12,6 +13,8 @@ from fastapi import APIRouter, UploadFile, File, HTTPException
 from pydantic import BaseModel, Field, field_validator
 from llama_index.core import SimpleDirectoryReader
 from main.service.rag_service import get_query_engine, add_documents_to_index
+from main.evaluation.dataset import get_langfuse_client
+from main.evaluation.dataset_evaluation import evaluate_faithfulness_score, evaluate_answer_relevance
 
 logger = logging.getLogger(__name__)
 
@@ -147,50 +150,62 @@ async def upload_document(file: UploadFile = File(...)):
 async def query_rag(request: QueryRequest):
     """
     Query the RAG system with a question.
-    
-    TODO: Add automatic evaluation and tracing:
-    1. Import get_langfuse_client and evaluator functions
-    2. Extract full context from source_nodes for evaluation
-    3. Create Langfuse span for tracing
-    4. Run faithfulness and answer relevance evaluators asynchronously
-    5. Update span with scores and end it
-    6. Handle evaluation errors gracefully (don't break API)
+
+    Automatically traces the query in Langfuse and runs faithfulness and
+    answer relevance evaluators asynchronously. Evaluation/tracing failures
+    are logged but never break the API response.
     """
     try:
         query_engine = get_query_engine(similarity_top_k=1)
-        
+
         logger.info(f"Received query (similarity_top_k=1)")
-        
+
         response = query_engine.query(request.question)
         answer = str(response)
-        
+
         source_nodes = []
-        # TODO: Also extract full context chunks for evaluation (not truncated)
         eval_context_chunks = []
-        
+
         if hasattr(response, 'source_nodes') and response.source_nodes:
             for node in response.source_nodes:
                 text = getattr(node, "text", "") or ""
-                
-                # TODO: Add full text to eval_context_chunks for evaluation
-                
+
+                if text:
+                    eval_context_chunks.append(text)
+
                 display_text = text[:200] + "..." if len(text) > 200 else text
                 source_nodes.append({
                     "text": display_text,
                     "score": float(node.score) if hasattr(node, 'score') else None,
                     "metadata": node.metadata if hasattr(node, 'metadata') else {}
                 })
-        
-        # TODO: Join eval_context_chunks with "\n\n" to create eval_context
-        
-        # TODO: Add automatic evaluation and tracing
-        # 1. Get Langfuse client
-        # 2. Create span with name="api_query", input={"question": request.question}, metadata
-        # 3. Get trace_id from span
-        # 4. Run evaluate_faithfulness_score() and evaluate_answer_relevance() asynchronously
-        # 5. Update span with output (answer + scores) and end it
-        # 6. Wrap in try/except to handle evaluation errors gracefully
-        
+
+        eval_context = "\n\n".join(eval_context_chunks)
+
+        try:
+            langfuse = get_langfuse_client()
+            span = langfuse.start_span(
+                name="api_query",
+                input={"question": request.question},
+                metadata={"endpoint": "/query", "similarity_top_k": 1},
+            )
+            trace_id = span.trace_id
+
+            try:
+                faithfulness_score, relevance_score = await asyncio.gather(
+                    evaluate_faithfulness_score(langfuse, trace_id, request.question, eval_context, answer),
+                    evaluate_answer_relevance(langfuse, trace_id, request.question, answer),
+                )
+                span.update(output={
+                    "answer": answer,
+                    "faithfulness": faithfulness_score,
+                    "answer_relevance": relevance_score,
+                })
+            finally:
+                span.end()
+        except Exception as e:
+            logger.warning(f"Evaluation/tracing failed, continuing without it: {e}", exc_info=True)
+
         return QueryResponse(
             answer=answer,
             source_nodes=source_nodes
