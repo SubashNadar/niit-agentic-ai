@@ -61,7 +61,8 @@ async def evaluate_confidence_score(answer: str) -> Dict[str, Any]:
     """Evaluate LLM confidence score (0-100) and trigger handoff if below threshold (40)."""
     llm = Settings.llm
     if llm is None:
-        raise ValueError("LLM is not configured in Settings")
+        logger.warning("Settings.llm is not configured; skipping confidence evaluation.")
+        return {"trigger": False, "reason": "", "confidence": 50}
 
     prompt = (
         "Rate your confidence that the following answer is correct and complete, "
@@ -81,7 +82,7 @@ async def evaluate_confidence_score(answer: str) -> Dict[str, Any]:
         confidence = 50
 
     trigger = confidence < CONFIDENCE_THRESHOLD
-    reason = "low LLM confidence score" if trigger else ""
+    reason = f"low LLM confidence score ({confidence}/100)" if trigger else ""
 
     return {"trigger": trigger, "reason": reason, "confidence": confidence}
 

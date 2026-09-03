@@ -234,8 +234,21 @@ async def query_rag(request: QueryRequest, background_tasks: BackgroundTasks):
         explicit_task = asyncio.create_task(evaluate_explicit_user_request(request.question))
 
         faithfulness_score, relevance_score, confidence_result, explicit_result = await asyncio.gather(
-            faithfulness_task, relevance_task, confidence_task, explicit_task
+            faithfulness_task, relevance_task, confidence_task, explicit_task, return_exceptions=True
         )
+
+        if isinstance(faithfulness_score, Exception):
+            logger.error(f"Faithfulness evaluator failed: {faithfulness_score}", exc_info=faithfulness_score)
+            faithfulness_score = None
+        if isinstance(relevance_score, Exception):
+            logger.error(f"Relevance evaluator failed: {relevance_score}", exc_info=relevance_score)
+            relevance_score = None
+        if isinstance(confidence_result, Exception):
+            logger.error(f"Confidence evaluator failed: {confidence_result}", exc_info=confidence_result)
+            confidence_result = {"trigger": False, "reason": "", "confidence": 50}
+        if isinstance(explicit_result, Exception):
+            logger.error(f"Explicit request evaluator failed: {explicit_result}", exc_info=explicit_result)
+            explicit_result = {"trigger": False, "reason": ""}
 
         span.update(output={"answer": answer})
         span.end()
@@ -250,6 +263,8 @@ async def query_rag(request: QueryRequest, background_tasks: BackgroundTasks):
         # 5. Handoff decision (priority order)
         risk = (
             no_chunks
+            or faithfulness_score is None
+            or relevance_score is None
             or faithfulness_score < FAITHFULNESS_THRESHOLD
             or relevance_score < RELEVANCE_THRESHOLD
         )
