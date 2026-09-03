@@ -47,8 +47,9 @@ docker-compose.yml   local dev: postgres (pgvector), backend; grobid gated behin
 Everything in `src/backend/app/services/{routing,retrieval,guardrails,streaming}/` and the
 `papers`/`query`/`escalations` routers is genuinely real against the seeded 6-paper schema
 and runs correctly with **zero API keys** (routing/generation/embeddings fall back to
-documented offline behavior when `ANTHROPIC_API_KEY`/`OPENAI_API_KEY` are unset — see
-`app/config.py`). `app/services/ingestion/*` (GROBID/PyMuPDF/chunking) and
+documented offline behavior when Azure OpenAI (`AZURE_OPENAI_API_KEY`/
+`AZURE_OPENAI_ENDPOINT`) is unset — see `app/config.py`). `app/services/ingestion/*`
+(GROBID/PyMuPDF/chunking) and
 `app/services/integrations/mcp_client.py` are real modules with real signatures that raise
 `NotImplementedError` pointing at the relevant STRATEGY.md section — not wired into any
 route yet. Cross-encoder rerank, real NLI citation-grounding (MVP uses fuzzy/substring
@@ -76,8 +77,8 @@ npm run test
 
 Backend → Render via `render.yaml` (Docker Blueprint + managed Postgres; pgvector enabled
 by the `0002_pgvector_chunks` migration through `preDeployCommand`, not a manual step). Set
-`ANTHROPIC_API_KEY`/`OPENAI_API_KEY`/`MCP_SERVER_URL` and `CORS_ALLOW_ORIGINS` (the real
-Vercel prod domain) in the Render dashboard — never commit them.
+`AZURE_OPENAI_API_KEY`/`AZURE_OPENAI_ENDPOINT`/`MCP_SERVER_URL` and `CORS_ALLOW_ORIGINS`
+(the real Vercel prod domain) in the Render dashboard — never commit them.
 Frontend → Vercel, zero-config: set Project Root Directory to `src/frontend` and
 `NEXT_PUBLIC_API_URL` to the Render backend URL. The browser calls the backend directly
 for SSE (no proxy route), so Vercel function duration limits don't apply to it.
@@ -85,5 +86,6 @@ for SSE (no proxy route), so Vercel function duration limits don't apply to it.
 ## Stack
 
 Python/FastAPI/SQLAlchemy/Alembic/uv, PostgreSQL + pgvector, Next.js/TypeScript/Tailwind,
-Anthropic/OpenAI SDKs (optional, offline-safe fallback throughout), GitHub spec-kit for
-spec-driven workflow. See `docs/architecture/STRATEGY.md` for the full architecture.
+Azure OpenAI (chat + embeddings, one resource/two deployments, optional/offline-safe
+fallback throughout), GitHub spec-kit for spec-driven workflow. See
+`docs/architecture/STRATEGY.md` for the full architecture.

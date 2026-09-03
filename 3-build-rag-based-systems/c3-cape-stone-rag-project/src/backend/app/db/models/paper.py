@@ -1,10 +1,12 @@
 """Metadata schema models — mirror docs/requirements/sample_database_schema.sql
-field-for-field. The only addition is `Paper.is_latest_version`, required by
-STRATEGY.md §1's versioning rule (re-ingesting a newer arXiv version keeps old vectors
-queryable but marks the superseded paper `is_latest_version=False`).
+field-for-field for the shared seeded corpus. The additions are `Paper.is_latest_version`
+(STRATEGY.md §1's versioning rule) and, per specs/002-user-paper-upload,
+`owner_session_id`/`upload_status`/`status_detail`/`expires_at` — all `NULL` for seeded
+rows, populated only for session-scoped user uploads (see that spec's data-model.md).
 """
 
 from datetime import datetime
+from enum import StrEnum
 
 from sqlalchemy import (
     Boolean,
@@ -16,9 +18,16 @@ from sqlalchemy import (
     Text,
     func,
 )
+from sqlalchemy import Enum as SAEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+
+
+class UploadStatus(StrEnum):
+    processing = "processing"
+    ready = "ready"
+    failed = "failed"
 
 
 class Paper(Base):
@@ -34,6 +43,13 @@ class Paper(Base):
     citation_count: Mapped[int] = mapped_column(Integer, default=0)
     pdf_path: Mapped[str | None] = mapped_column(String(500))
     is_latest_version: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # specs/002-user-paper-upload: NULL on all four for the shared seeded corpus.
+    owner_session_id: Mapped[str | None] = mapped_column(String(64), index=True)
+    upload_status: Mapped[UploadStatus | None] = mapped_column(
+        SAEnum(UploadStatus, name="upload_status")
+    )
+    status_detail: Mapped[str | None] = mapped_column(Text)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now(), onupdate=func.now()

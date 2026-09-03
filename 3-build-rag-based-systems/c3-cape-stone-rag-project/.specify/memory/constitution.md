@@ -32,15 +32,32 @@ label. This is the contract a parallel frontend implementation is coded against 
 change to field names or event names is a breaking change requiring a version bump and
 coordinated update, never a silent drift.
 
+**Amendment (v1.2.0, specs/003-auth0-access-tier)**: `QueryResponse` gains one additive
+field, `answer_mode: "full_ai" | "fallback"` (mirrored in the SSE `done` event), stating
+which generation path produced the answer. This is the coordinated, versioned change the
+paragraph above anticipates — additive and optional-to-consume, so existing frontend code
+reading the prior fields is unaffected. No other field, and no route label, changes shape.
+
 ### IV. Phase-2 Stubs Are Loud, Never Silent No-Ops
-Any capability explicitly deferred to Phase 2 (GROBID ingestion, PyMuPDF/pdfplumber
-fallback, SPECTER2 embeddings, cross-encoder rerank, MCP client, ragas/langfuse eval,
-Celery/RQ workers — see the MVP-real vs Phase-2-stub table) MUST exist as a real Python
-module with a real function signature that raises `NotImplementedError` with a docstring
-pointing at the relevant `docs/architecture/STRATEGY.md` section. It MUST NOT be wired
-into any live route, and it MUST NOT silently return an empty/default result that could
-be mistaken for a working feature. A reviewer reading the stub alone must understand
-exactly what is missing and where the design decision for the real version lives.
+Any capability explicitly deferred to Phase 2 (GROBID structural parsing, SPECTER2
+embeddings, cross-encoder rerank, MCP client, ragas/langfuse eval, Celery/RQ workers —
+see the MVP-real vs Phase-2-stub table) MUST exist as a real Python module with a real
+function signature that raises `NotImplementedError` with a docstring pointing at the
+relevant `docs/architecture/STRATEGY.md` section. It MUST NOT be wired into any live
+route, and it MUST NOT silently return an empty/default result that could be mistaken for
+a working feature. A reviewer reading the stub alone must understand exactly what is
+missing and where the design decision for the real version lives.
+
+**Amendment (v1.1.0, specs/002-user-paper-upload)**: PyMuPDF/pdfplumber-based text and
+table extraction, and a flat (non-hierarchical, non-GROBID-section) chunker, are now real
+and wired into the user-upload route (`POST /api/v1/uploads`) as scoped by
+`specs/002-user-paper-upload/plan.md` — this is a deliberate, documented graduation of
+exactly those two stub modules from Phase-2 to MVP-real, not a silent scope change.
+GROBID structural parsing itself (title/author/section-tree/bibliography extraction,
+hierarchical parent/child chunking) remains an unwired Phase-2 stub — user uploads are
+processed via the PyMuPDF+pdfplumber path only, never GROBID. SPECTER2 embeddings,
+cross-encoder rerank, MCP client, ragas/langfuse eval, and Celery/RQ workers are
+untouched by this amendment and remain loud, unwired stubs under the original rule above.
 
 ### V. Confidence Gates Prevent Confidently Wrong Answers
 The routing classifier's confidence gate (`confidence < 0.6` → force `CLARIFY`, STRATEGY
@@ -50,26 +67,62 @@ escalate to a human rather than silently guess on low-confidence routing or unve
 citations. Any change to these thresholds requires a documented rationale tied to
 measured eval results, never a blanket relaxation to make more queries "succeed."
 
+### VI. Session-Scoped Content Isolation Is Structural, Not Optional
+*(Added v1.1.0, specs/002-user-paper-upload)* Any retrieval code path that can return
+session-owned content (e.g., user-uploaded papers, as opposed to the shared seeded
+corpus) MUST enforce the owning-session filter as a mandatory parameter baked into the
+query itself — never an optional flag a caller can forget to pass, and never a
+post-retrieval filter applied after the fact. A request from session A MUST be
+structurally incapable of retrieving, citing, or listing session B's content. This is the
+same category of non-negotiable as Principle I (hybrid retrieval is never single-mode):
+a missing filter here is a privacy violation, not a performance shortcut worth allowing
+"just this once."
+
+### VII. AI-Cost Gating Fails Open, Never Fails Closed On Error
+*(Added v1.2.0, specs/003-auth0-access-tier)* Any mechanism that gates the real
+LLM-backed path behind a permission check (identity-provider token verification, JWKS
+lookup, claim inspection) MUST resolve to "use the offline fallback" on every failure
+mode — missing credential, invalid/expired/tampered credential, identity-provider
+unreachable or slow, or any unexpected exception in the verification path itself. It MUST
+NEVER resolve a verification failure into an HTTP error response, a hang, or a denied
+request, and it MUST NEVER resolve an unverifiable credential into granted access either
+— both directions of failure are forbidden, not just one. A missing or broken permission
+check degrades the answer, it does not break the request. This is the same category of
+non-negotiable as Principle VI: the correct behavior on an edge case is not a judgment
+call left to the implementation, it is fixed by this principle.
+
 ## Technology & Scope Constraints
 
 - **Stack is locked**: FastAPI + SQLAlchemy 2.0 + Alembic + Postgres/pgvector on the
   backend (Python 3.12 via `uv`), Next.js 15 App Router + TypeScript + Tailwind on the
   frontend. Do not introduce a second ORM, a second migration tool, or a second frontend
   framework without a constitution amendment.
-- **MVP dependency boundary is explicit**: `pymupdf`, `pdfplumber`,
-  `sentence-transformers`/SPECTER2 adapters, `cohere`/`FlagEmbedding`, `ragas`,
-  `langfuse`, `celery`/`rq`+`redis`, `grobid-client-python` are Phase-2 dependencies and
-  MUST NOT be added to `src/backend/pyproject.toml` in this pass, even transitively via a
-  convenience package — they exist only as documented Phase-2 stub signatures per
-  Principle IV.
+- **MVP dependency boundary is explicit**: `sentence-transformers`/SPECTER2 adapters,
+  `cohere`/`FlagEmbedding`, `ragas`, `langfuse`, `celery`/`rq`+`redis`,
+  `grobid-client-python` are Phase-2 dependencies and MUST NOT be added to
+  `src/backend/pyproject.toml` in this pass, even transitively via a convenience package —
+  they exist only as documented Phase-2 stub signatures per Principle IV. `pymupdf` and
+  `pdfplumber` were moved off this list in v1.1.0 (see Principle IV amendment) and are
+  MVP-real dependencies scoped specifically to the user-upload ingestion path — they MUST
+  NOT be used to re-implement GROBID's structural/bibliography parsing, only per-page text
+  and table extraction for `specs/002-user-paper-upload`.
+- **Background processing stays dependency-free**: user-upload ingestion (parse → chunk →
+  embed) MUST run via FastAPI/Starlette's built-in `BackgroundTasks`, not a new task-queue
+  dependency — Celery/RQ remain forbidden by the rule above.
 - **Offline-safe by default**: every code path MUST detect a missing
-  `ANTHROPIC_API_KEY`/`OPENAI_API_KEY` and fall back to a documented, clearly-labeled
-  offline behavior (keyword-based routing classification, a stub token stream, a
-  deterministic fallback embedding) rather than crashing. The system must be runnable and
-  testable end-to-end with zero API keys configured.
+  `AZURE_OPENAI_API_KEY`/`AZURE_OPENAI_ENDPOINT` and fall back to a documented,
+  clearly-labeled offline behavior (keyword-based routing classification, a stub token
+  stream, a deterministic fallback embedding) rather than crashing. The system must be
+  runnable and testable end-to-end with zero API keys configured.
 - **Secrets never committed**: API keys and `DATABASE_URL` values are environment-only
   (`.env`, Render dashboard `sync: false` vars). No key, token, or connection string with
   real credentials may appear in a committed file.
+- **Auth0 is optional, like Azure OpenAI**: `AUTH0_DOMAIN`/`AUTH0_AUDIENCE`/
+  `AUTH0_REQUIRED_PERMISSION` follow the same offline-safe pattern as the Azure OpenAI
+  variables above — when unset, the AI-access permission check simply never grants
+  access (everyone gets the fallback path; see Principle VII), it MUST NOT crash startup
+  or any request. Verifying an Auth0 token (JWKS fetch, signature/claim check) MUST run
+  under a short bounded timeout so an identity-provider outage cannot stall a request.
 
 ## Development Workflow
 
@@ -86,8 +139,9 @@ measured eval results, never a blanket relaxation to make more queries "succeed.
   Principle III note and notifying whoever owns `src/frontend/`.
 - **Code review checks constitution compliance**: reviewers verify hybrid retrieval
   (Principle I), unconditional guardrail execution (Principle II), contract conformance
-  (Principle III), loud Phase-2 stubs (Principle IV), and confidence-gate integrity
-  (Principle V) before approving a merge — not just "does it run."
+  (Principle III), loud Phase-2 stubs (Principle IV), confidence-gate integrity
+  (Principle V), session-content isolation (Principle VI), and fail-open AI-cost gating
+  (Principle VII) before approving a merge — not just "does it run."
 
 ## Governance
 
@@ -96,8 +150,25 @@ STRATEGY.md` remains the source of truth for *how* a chosen approach is implemen
 this document states the non-negotiables that no implementation detail may violate.
 Amendments require: (1) a written rationale referencing measured eval results or a
 genuine scope change, (2) an update to this file with a version bump, (3) a check of
-whether `specs/001-researchhub-mvp/*.md` needs a matching update. Complexity that
-violates a principle must be justified in the relevant plan's Complexity Tracking table,
-not silently introduced.
+whether the relevant `specs/*/*.md` needs a matching update. Complexity that violates a
+principle must be justified in the relevant plan's Complexity Tracking table, not
+silently introduced.
 
-**Version**: 1.0.0 | **Ratified**: 2026-08-28 | **Last Amended**: 2026-08-28
+### Amendment history
+
+- **v1.1.0** (2026-09-02, `specs/002-user-paper-upload`): Genuine scope change — the
+  project gained a real user-upload ingestion path. Graduated PyMuPDF/pdfplumber from
+  forbidden Phase-2 dependencies to MVP-real, scoped narrowly to page text + table
+  extraction for uploaded PDFs (GROBID structural parsing stays a Phase-2 stub).
+  Reworded Principle IV to name this carve-out explicitly. Added Principle VI (session
+  content isolation is structural). Added a dependency-free background-processing rule
+  (FastAPI `BackgroundTasks`, not Celery/RQ) to the scope constraints.
+- **v1.2.0** (2026-09-02, `specs/003-auth0-access-tier`): Genuine scope change — the
+  project gained an Auth0-gated AI-cost tier (permitted users get real LLM-backed
+  answers, everyone else gets the existing offline fallback, never an error/block).
+  Added an additive `answer_mode` field to the query response contract (Principle III
+  amendment). Added Principle VII (AI-cost gating fails open on every error mode, never
+  fails closed into a block). Added Auth0 env vars to the offline-safe-by-default scope
+  constraint, following the same optional/non-crashing pattern as Azure OpenAI.
+
+**Version**: 1.2.0 | **Ratified**: 2026-08-28 | **Last Amended**: 2026-09-02

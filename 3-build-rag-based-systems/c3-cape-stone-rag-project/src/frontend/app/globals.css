@@ -1,26 +1,114 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/*
+ * "Citation Index" theme — picked from the "Four Looks" design exploration.
+ * Cool paper-white ground, one confident petrol-teal accent, Archivo for display
+ * type, numbered/indexed visual language (earned here since the content really is
+ * an index: papers, citations, scores). Route badges keep distinct hues (RAG/SQL/
+ * HYBRID/CLARIFY) since that color-coding carries real information the theme
+ * shouldn't flatten away.
+ */
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+:root {
+  --color-bg: #f4f6f7;
+  --color-surface: #ffffff;
+  --color-surface-2: #eef2f2;
+  --color-border: #dde3e3;
+  --color-border-strong: #b7c4c3;
+
+  --color-ink: #10201f;
+  --color-ink-soft: #52706d;
+  --color-ink-faint: #8ea3a1;
+
+  --color-accent: #0a6c6c;
+  --color-accent-ink: #ffffff;
+  --color-accent-soft: #e1eeed;
+
+  --color-good: #0a6c6c;
+  --color-good-soft: #e1eeed;
+  --color-warn: #c07418;
+  --color-warn-soft: #f7e9d5;
+  --color-bad: #c0392b;
+  --color-bad-soft: #fbe4e1;
+
+  --color-route-rag: #0a6c6c;
+  --color-route-rag-soft: #e1eeed;
+  --color-route-sql: #2563a8;
+  --color-route-sql-soft: #e3edf7;
+  --color-route-hybrid: #8b3a62;
+  --color-route-hybrid-soft: #f4e5ee;
+  --color-route-clarify: #c07418;
+  --color-route-clarify-soft: #f7e9d5;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --color-bg: #0a1414;
+    --color-surface: #0f1b1b;
+    --color-surface-2: #142424;
+    --color-border: #1f3232;
+    --color-border-strong: #2c4545;
+
+    --color-ink: #e8f0ef;
+    --color-ink-soft: #9fb8b5;
+    --color-ink-faint: #5f7d7a;
+
+    --color-accent: #2dd4bf;
+    --color-accent-ink: #06201d;
+    --color-accent-soft: #113330;
+
+    --color-good: #2dd4bf;
+    --color-good-soft: #10302c;
+    --color-warn: #e0a030;
+    --color-warn-soft: #3a2a10;
+    --color-bad: #f0776a;
+    --color-bad-soft: #3a1a16;
+
+    --color-route-rag: #2dd4bf;
+    --color-route-rag-soft: #10302c;
+    --color-route-sql: #6ba8e0;
+    --color-route-sql-soft: #142a3a;
+    --color-route-hybrid: #d17ba8;
+    --color-route-hybrid-soft: #331c28;
+    --color-route-clarify: #e0a030;
+    --color-route-clarify-soft: #3a2a10;
   }
 }
 
+@theme inline {
+  --color-bg: var(--color-bg);
+  --color-surface: var(--color-surface);
+  --color-surface-2: var(--color-surface-2);
+  --color-border: var(--color-border);
+  --color-border-strong: var(--color-border-strong);
+  --color-ink: var(--color-ink);
+  --color-ink-soft: var(--color-ink-soft);
+  --color-ink-faint: var(--color-ink-faint);
+  --color-accent: var(--color-accent);
+  --color-accent-ink: var(--color-accent-ink);
+  --color-accent-soft: var(--color-accent-soft);
+  --color-good: var(--color-good);
+  --color-good-soft: var(--color-good-soft);
+  --color-warn: var(--color-warn);
+  --color-warn-soft: var(--color-warn-soft);
+  --color-bad: var(--color-bad);
+  --color-bad-soft: var(--color-bad-soft);
+  --color-route-rag: var(--color-route-rag);
+  --color-route-rag-soft: var(--color-route-rag-soft);
+  --color-route-sql: var(--color-route-sql);
+  --color-route-sql-soft: var(--color-route-sql-soft);
+  --color-route-hybrid: var(--color-route-hybrid);
+  --color-route-hybrid-soft: var(--color-route-hybrid-soft);
+  --color-route-clarify: var(--color-route-clarify);
+  --color-route-clarify-soft: var(--color-route-clarify-soft);
+
+  --font-sans: var(--font-source-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-archivo), var(--font-source-sans), ui-sans-serif, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, "SFMono-Regular", monospace;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
 }

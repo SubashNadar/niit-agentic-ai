@@ -15,15 +15,13 @@ const STATUS_STYLES: Record<
   { badge: string; dot: string; label: string }
 > = {
   confirmed: {
-    badge:
-      "bg-emerald-50 text-emerald-700 ring-emerald-600/20 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-400 dark:ring-emerald-500/30 dark:hover:bg-emerald-950",
-    dot: "bg-emerald-500",
+    badge: "bg-good-soft text-good ring-good/20 hover:opacity-90",
+    dot: "bg-good",
     label: "Confirmed",
   },
   unverified: {
-    badge:
-      "bg-amber-50 text-amber-700 ring-amber-600/20 hover:bg-amber-100 dark:bg-amber-950/50 dark:text-amber-400 dark:ring-amber-500/30 dark:hover:bg-amber-950",
-    dot: "bg-amber-500",
+    badge: "bg-warn-soft text-warn ring-warn/20 hover:opacity-90",
+    dot: "bg-warn",
     label: "Unverified",
   },
 };
@@ -55,7 +53,7 @@ export function CitationBadge({
         onMouseLeave={() => setOpen(false)}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
-        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset transition-colors ${style.badge}`}
+        className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-xs font-medium ring-1 ring-inset transition-colors ${style.badge}`}
       >
         <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />[{index}]{" "}
         {style.label}
@@ -64,12 +62,10 @@ export function CitationBadge({
         <div
           id={popoverId}
           role="tooltip"
-          className="absolute left-1/2 top-full z-20 mt-2 w-64 -translate-x-1/2 rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-700 shadow-lg dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          className="absolute left-1/2 top-full z-20 mt-2 w-64 -translate-x-1/2 rounded-lg border border-border bg-surface p-3 text-xs text-ink-soft shadow-lg"
         >
           <p className="mb-1.5 leading-relaxed">&ldquo;{claim}&rdquo;</p>
-          <p className="font-mono text-[10px] text-slate-400 dark:text-slate-500">
-            node: {nodeId}
-          </p>
+          <p className="font-mono text-[10px] text-ink-faint">node: {nodeId}</p>
         </div>
       )}
     </span>

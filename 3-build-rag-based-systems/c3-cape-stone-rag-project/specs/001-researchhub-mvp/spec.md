@@ -38,9 +38,10 @@ that the final answer's citations reference real seeded `paper_id`s.
    efficiency approaches across these papers", **Then** the response routes to `RAG` or
    `HYBRID`, cites at least one of the six seeded papers, and every citation has a
    `status` of `confirmed` or `unverified` (never omitted).
-2. **Given** no `ANTHROPIC_API_KEY`/`OPENAI_API_KEY` is configured, **When** the same
-   query is submitted, **Then** the system still returns a well-formed response using the
-   documented offline fallback (keyword-routing, stub token stream) instead of crashing.
+2. **Given** no `AZURE_OPENAI_API_KEY`/`AZURE_OPENAI_ENDPOINT` is configured, **When** the
+   same query is submitted, **Then** the system still returns a well-formed response using
+   the documented offline fallback (keyword-routing, stub token stream) instead of
+   crashing.
 
 ---
 
@@ -163,9 +164,9 @@ doesn't exist in the retrieved set), confirm an `Escalation` row is created with
   trace) when a guardrail fails after one regeneration attempt or routing confidence
   stays low, and expose `GET /api/v1/escalations` and `POST
   /api/v1/escalations/{id}/resolve` to manage the queue.
-- **FR-008**: System MUST run correctly with zero `ANTHROPIC_API_KEY`/`OPENAI_API_KEY`
-  configured, using documented offline fallbacks for routing classification and
-  generation, never crashing or hanging.
+- **FR-008**: System MUST run correctly with zero `AZURE_OPENAI_API_KEY`/
+  `AZURE_OPENAI_ENDPOINT` configured, using documented offline fallbacks for routing
+  classification and generation, never crashing or hanging.
 - **FR-009**: System MUST persist the seeded 6-paper sample corpus (papers, authors,
   paper_authors, keywords, paper_keywords, citations) exactly as defined in
   `docs/requirements/sample_database_schema.sql`, plus one `Chunk` row per paper
@@ -216,8 +217,8 @@ doesn't exist in the retrieved set), confirm an `Escalation` row is created with
 - The seeded 6-paper corpus (`docs/requirements/sample_database_schema.sql`) is
   sufficient for MVP acceptance testing; full-scale ingestion of arbitrary PDFs is
   Phase-2 (GROBID pipeline documented but not wired in).
-- `OPENAI_API_KEY`/`ANTHROPIC_API_KEY` are very likely absent in the development and
-  grading environment; every "real" MVP feature must degrade gracefully rather than
+- `AZURE_OPENAI_API_KEY`/`AZURE_OPENAI_ENDPOINT` are very likely absent in the development
+  and grading environment; every "real" MVP feature must degrade gracefully rather than
   depend on them being present.
 - SPECTER2 embeddings, cross-encoder reranking, and true NLI-based citation grounding are
   measurably better than their MVP substitutes (`text-embedding-3-small`, RRF-only

@@ -45,6 +45,7 @@ const queryResponse: QueryResponse = {
   confidence: 0.9,
   route_used: "RAG",
   sources: [{ paper_id: 1, title: "Attention Is All You Need", score: 0.95 }],
+  answer_mode: "full_ai",
 };
 
 const server = setupServer(
@@ -103,5 +104,31 @@ describe("postQuery", () => {
   it("returns the non-streaming query response shape", async () => {
     const result = await postQuery("What is self-attention?");
     expect(result).toEqual(queryResponse);
+  });
+
+  it("sends no Authorization header when no access token is given", async () => {
+    let seenAuthHeader: string | null = null;
+    server.use(
+      http.post(`${API_BASE_URL}/api/v1/query`, ({ request }) => {
+        seenAuthHeader = request.headers.get("Authorization");
+        return HttpResponse.json(queryResponse);
+      }),
+    );
+
+    await postQuery("What is self-attention?");
+    expect(seenAuthHeader).toBeNull();
+  });
+
+  it("attaches Authorization: Bearer <token> when an access token is given", async () => {
+    let seenAuthHeader: string | null = null;
+    server.use(
+      http.post(`${API_BASE_URL}/api/v1/query`, ({ request }) => {
+        seenAuthHeader = request.headers.get("Authorization");
+        return HttpResponse.json(queryResponse);
+      }),
+    );
+
+    await postQuery("What is self-attention?", undefined, "test-access-token");
+    expect(seenAuthHeader).toBe("Bearer test-access-token");
   });
 });

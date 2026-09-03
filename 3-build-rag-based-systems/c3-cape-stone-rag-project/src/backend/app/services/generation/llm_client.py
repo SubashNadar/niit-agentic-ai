@@ -1,11 +1,11 @@
 """Thin LLM client wrapper for answer generation.
 
-Offline-safe: when `ANTHROPIC_API_KEY` is absent, `generate_tokens()` yields a clearly-
-labeled stub token stream built from the retrieved chunk text instead of raising or
-hanging, so the SSE `/query/stream` endpoint (and the non-streaming `/query` endpoint,
-which just consumes this generator to completion) always produce a well-formed response.
-The stub is deterministic and openly says it's a stub — never presented as a real model
-output.
+Offline-safe: when Azure OpenAI isn't configured (`settings.has_azure_openai` is False),
+`generate_tokens()` yields a clearly-labeled stub token stream built from the retrieved
+chunk text instead of raising or hanging, so the SSE `/query/stream` endpoint (and the
+non-streaming `/query` endpoint, which just consumes this generator to completion) always
+produce a well-formed response. The stub is deterministic and openly says it's a stub —
+never presented as a real model output.
 """
 
 from collections.abc import Iterator
@@ -26,12 +26,12 @@ def _stub_tokens(query: str, context_chunks: list[str]) -> Iterator[str]:
     if context_chunks:
         snippet = context_chunks[0][:280].rstrip()
         body = (
-            f"[offline stub — no ANTHROPIC_API_KEY configured] Based on the retrieved "
+            f"[offline stub — Azure OpenAI not configured] Based on the retrieved "
             f"context: {snippet}..."
         )
     else:
         body = (
-            "[offline stub — no ANTHROPIC_API_KEY configured] No relevant context was "
+            "[offline stub — Azure OpenAI not configured] No relevant context was "
             "retrieved for this query."
         )
     words = body.split(" ")
@@ -41,28 +41,42 @@ def _stub_tokens(query: str, context_chunks: list[str]) -> Iterator[str]:
         yield " ".join(words[i : i + 4]) + " "
 
 
-def _anthropic_tokens(query: str, context_chunks: list[str], settings: Settings) -> Iterator[str]:
-    import anthropic
+def _azure_openai_tokens(
+    query: str, context_chunks: list[str], settings: Settings
+) -> Iterator[str]:
+    from openai import AzureOpenAI
 
-    client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
+    client = AzureOpenAI(
+        api_key=settings.azure_openai_api_key,
+        azure_endpoint=settings.azure_openai_endpoint,
+        api_version=settings.azure_openai_api_version,
+    )
     context = "\n\n".join(f"[chunk {i}] {c}" for i, c in enumerate(context_chunks))
     try:
-        with client.messages.stream(
-            model="claude-3-5-haiku-latest",
-            max_tokens=1024,
-            system=_SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": f"Context:\n{context}\n\nQuestion: {query}"}],
-        ) as stream:
-            yield from stream.text_stream
+        stream = client.chat.completions.create(
+            model=settings.azure_openai_chat_deployment,
+            max_completion_tokens=1024,
+            stream=True,
+            messages=[
+                {"role": "system", "content": _SYSTEM_PROMPT},
+                {"role": "user", "content": f"Context:\n{context}\n\nQuestion: {query}"},
+            ],
+        )
+        for chunk in stream:
+            if not chunk.choices:
+                continue
+            delta = chunk.choices[0].delta.content
+            if delta:
+                yield delta
     except Exception:  # noqa: BLE001 - fall back rather than break the stream mid-flight
         yield from _stub_tokens(query, context_chunks)
 
 
 def generate_tokens(query: str, context_chunks: list[str], settings: Settings) -> Iterator[str]:
-    """Yield answer text incrementally. Real Anthropic streaming when
-    `settings.has_anthropic_key`, otherwise the offline stub.
+    """Yield answer text incrementally. Real Azure OpenAI streaming when
+    `settings.has_azure_openai`, otherwise the offline stub.
     """
-    if settings.has_anthropic_key:
-        yield from _anthropic_tokens(query, context_chunks, settings)
+    if settings.has_azure_openai:
+        yield from _azure_openai_tokens(query, context_chunks, settings)
     else:
         yield from _stub_tokens(query, context_chunks)

@@ -1,4 +1,4 @@
-"""DB-free: Stage 2 classifier's offline keyword fallback path (no ANTHROPIC_API_KEY).
+"""DB-free: Stage 2 classifier's offline keyword fallback path (no Azure OpenAI config).
 
 Verifies the constitution's "offline-safe by default" constraint: classify() must never
 raise and must return a well-formed RoutingDecision even with zero API keys configured.
@@ -9,7 +9,7 @@ from app.services.routing.classifier import classify
 
 
 def _offline_settings() -> Settings:
-    return Settings(anthropic_api_key=None, openai_api_key=None)
+    return Settings(azure_openai_api_key=None, azure_openai_endpoint=None)
 
 
 def test_offline_classify_never_raises_and_returns_decision() -> None:

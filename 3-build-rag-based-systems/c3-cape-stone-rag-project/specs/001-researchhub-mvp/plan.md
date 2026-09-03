@@ -24,8 +24,9 @@ re-derive it.
 (frontend)
 
 **Primary Dependencies**: FastAPI, SQLAlchemy 2.0, Alembic, `psycopg[binary]`, pgvector,
-pydantic v2 + pydantic-settings, anthropic, openai, `llama-index-core` (schema classes
-only), guardrails-ai (plain-Pydantic fallback if it fails to build), httpx — backend;
+pydantic v2 + pydantic-settings, `openai` (as the Azure OpenAI client, for both chat and
+embeddings), `llama-index-core` (schema classes only), guardrails-ai (plain-Pydantic
+fallback if it fails to build), httpx — backend;
 Next.js 15 (App Router), TypeScript, Tailwind — frontend
 
 **Storage**: PostgreSQL 16 with the `pgvector` extension (`pgvector/pgvector:pg16` image
@@ -44,8 +45,8 @@ REST + SSE)
 receipt against the seeded corpus; Stage 1 SQL-pattern queries skip the LLM call
 entirely for near-instant routing.
 
-**Constraints**: Must run and be fully testable with zero `ANTHROPIC_API_KEY`/
-`OPENAI_API_KEY` configured (documented offline fallbacks, never a crash); hybrid
+**Constraints**: Must run and be fully testable with zero `AZURE_OPENAI_API_KEY`/
+`AZURE_OPENAI_ENDPOINT` configured (documented offline fallbacks, never a crash); hybrid
 retrieval is always dense+sparse+RRF, never single-mode (Constitution Principle I);
 citation-grounding guardrail always runs, never bypassed for latency (Principle II).
 

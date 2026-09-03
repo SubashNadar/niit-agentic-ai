@@ -250,8 +250,14 @@ event: token               data: {"text": "Recent work on..."}
 event: token               data: {"text": " transformer efficiency..."}
 event: citation_verified  data: {"claim": "...", "node_id": "...", "status": "confirmed"}
 event: guardrail_flag     data: {"claim": "...", "status": "unverified"}
-event: done                data: {"final_confidence": 0.91}
+event: done                data: {"final_confidence": 0.91, "answer_mode": "full_ai", "context_tokens": 612}
 ```
+
+`answer_mode` (`"full_ai"` | `"fallback"`) reports which generation path actually answered this
+request (specs/003-auth0-access-tier). `context_tokens` is a chars/4 estimate of the query +
+retrieved context + answer text this exchange consumed — no tokenizer dependency is installed,
+so this is an approximation, not an exact count from the model provider — used by the frontend's
+per-session context meter (`app/services/generation/token_estimate.py`).
 
 This lets the UI show "searching 14 papers..." → "found 6 relevant sources" → streaming
 answer text → live citation badges — the user sees real progress instead of a spinner,

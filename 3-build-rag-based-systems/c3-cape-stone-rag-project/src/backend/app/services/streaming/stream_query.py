@@ -13,11 +13,13 @@ from collections.abc import Iterator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.config import Settings
+from app.config import Settings, scoped_settings
 from app.db.models.escalation import Escalation
 from app.db.models.paper import Paper
+from app.schemas.query import AnswerMode
 from app.services.generation.llm_client import generate_tokens
 from app.services.generation.synthesizer import build_citation_drafts
+from app.services.generation.token_estimate import estimate_tokens
 from app.services.guardrails.pipeline import filter_relevant_chunks, run_post_generation_guardrails
 from app.services.retrieval.embeddings import embed_text
 from app.services.retrieval.sql_retriever import (
@@ -69,8 +71,23 @@ def _create_escalation(
     db.commit()
 
 
-def stream_query(db: Session, query: str, settings: Settings) -> Iterator[str]:
-    decision = route_query(query, settings)
+def stream_query(
+    db: Session,
+    query: str,
+    settings: Settings,
+    ai_permission: bool = False,
+    owner_session_id: str | None = None,
+) -> Iterator[str]:
+    # specs/003-auth0-access-tier, research.md item 1: a single, request-scoped
+    # settings clone gates every Azure-OpenAI-backed call below via the existing
+    # settings.has_azure_openai branches in route_query/embed_text/generate_tokens —
+    # no other change needed to those functions. answer_mode reports what actually
+    # happened this request, not merely whether permission was granted (research.md
+    # item 6).
+    eff_settings = scoped_settings(settings, ai_permission)
+    answer_mode = AnswerMode.full_ai if eff_settings.has_azure_openai else AnswerMode.fallback
+
+    decision = route_query(query, eff_settings)
     yield to_sse_line(
         "routing_decision",
         RoutingDecisionEvent(route=decision.route, confidence=decision.confidence),
@@ -85,11 +102,20 @@ def stream_query(db: Session, query: str, settings: Settings) -> Iterator[str]:
         )
         for word in clarify_text.split(" "):
             yield to_sse_line("token", TokenEvent(text=word + " "))
-        yield to_sse_line("done", DoneEvent(final_confidence=decision.confidence))
+        yield to_sse_line(
+            "done",
+            DoneEvent(
+                final_confidence=decision.confidence,
+                answer_mode=answer_mode,
+                context_tokens=estimate_tokens(query) + estimate_tokens(clarify_text),
+            ),
+        )
         return
 
     if decision.route == "SQL":
-        answer, source_papers = resolve_sql_answer(db, query, decision.entities.years)
+        answer, source_papers = resolve_sql_answer(
+            db, query, decision.entities.years, owner_session_id
+        )
         yield to_sse_line(
             "retrieval_started", RetrievalStartedEvent(candidate_papers=len(source_papers))
         )
@@ -102,7 +128,14 @@ def stream_query(db: Session, query: str, settings: Settings) -> Iterator[str]:
         # SQL answers are exact metadata lookups, not chunk-grounded claims — no
         # citation_verified/guardrail_flag events to emit, confidence stays at the
         # router's confidence for this deterministic path.
-        yield to_sse_line("done", DoneEvent(final_confidence=decision.confidence))
+        yield to_sse_line(
+            "done",
+            DoneEvent(
+                final_confidence=decision.confidence,
+                answer_mode=answer_mode,
+                context_tokens=estimate_tokens(query) + estimate_tokens(answer),
+            ),
+        )
         return
 
     # RAG or HYBRID: hybrid dense+sparse retrieval, optionally constrained to a
@@ -110,12 +143,20 @@ def stream_query(db: Session, query: str, settings: Settings) -> Iterator[str]:
     paper_ids: list[int] | None = None
     if decision.route == "HYBRID":
         paper_ids = candidate_paper_ids(
-            db, decision.entities.years, decision.entities.authors, decision.entities.topics
+            db,
+            decision.entities.years,
+            decision.entities.authors,
+            decision.entities.topics,
+            owner_session_id,
         )
 
-    query_embedding = embed_text(query, settings)
-    dense_results = vector_search_chunks(db, query_embedding, paper_ids=paper_ids, limit=30)
-    sparse_results = keyword_search_chunks(db, query, paper_ids=paper_ids, limit=30)
+    query_embedding = embed_text(query, eff_settings)
+    dense_results = vector_search_chunks(
+        db, query_embedding, owner_session_id, paper_ids=paper_ids, limit=30
+    )
+    sparse_results = keyword_search_chunks(
+        db, query, owner_session_id, paper_ids=paper_ids, limit=30
+    )
     candidate_paper_count = len(
         {c.paper_id for c, _ in dense_results} | {c.paper_id for c, _ in sparse_results}
     )
@@ -141,7 +182,7 @@ def stream_query(db: Session, query: str, settings: Settings) -> Iterator[str]:
     yield to_sse_line("sources_retrieved", SourcesRetrievedEvent(sources=sources))
 
     answer_parts: list[str] = []
-    for token_text in generate_tokens(query, [c.content for c in filtered_chunks], settings):
+    for token_text in generate_tokens(query, [c.content for c in filtered_chunks], eff_settings):
         answer_parts.append(token_text)
         yield to_sse_line("token", TokenEvent(text=token_text))
     answer = "".join(answer_parts)
@@ -176,4 +217,16 @@ def stream_query(db: Session, query: str, settings: Settings) -> Iterator[str]:
             decision.confidence,
         )
 
-    yield to_sse_line("done", DoneEvent(final_confidence=pipeline_result.final_confidence))
+    context_tokens = (
+        estimate_tokens(query)
+        + sum(estimate_tokens(c.content) for c in filtered_chunks)
+        + estimate_tokens(answer)
+    )
+    yield to_sse_line(
+        "done",
+        DoneEvent(
+            final_confidence=pipeline_result.final_confidence,
+            answer_mode=answer_mode,
+            context_tokens=context_tokens,
+        ),
+    )

@@ -26,7 +26,7 @@ EXPECTED_EVENT_FIELDS = {
     "token": {"text"},
     "citation_verified": {"claim", "node_id", "status"},
     "guardrail_flag": {"claim", "status"},
-    "done": {"final_confidence"},
+    "done": {"final_confidence", "answer_mode", "context_tokens"},
 }
 
 
@@ -40,8 +40,13 @@ def _parse(sse_line: str) -> tuple[str, dict]:
 
 
 def test_to_sse_line_format() -> None:
-    line = to_sse_line("done", DoneEvent(final_confidence=0.9))
-    assert line == 'event: done\ndata: {"final_confidence":0.9}\n\n'
+    line = to_sse_line(
+        "done", DoneEvent(final_confidence=0.9, answer_mode="fallback", context_tokens=42)
+    )
+    assert line == (
+        'event: done\ndata: {"final_confidence":0.9,"answer_mode":"fallback",'
+        '"context_tokens":42}\n\n'
+    )
 
 
 def test_routing_decision_event_fields() -> None:
@@ -85,7 +90,11 @@ def test_guardrail_flag_event_fields() -> None:
 
 
 def test_done_event_fields() -> None:
-    event, data = _parse(to_sse_line("done", DoneEvent(final_confidence=0.91)))
+    event, data = _parse(
+        to_sse_line(
+            "done", DoneEvent(final_confidence=0.91, answer_mode="full_ai", context_tokens=128)
+        )
+    )
     assert event == "done"
     assert set(data.keys()) == EXPECTED_EVENT_FIELDS["done"]
 

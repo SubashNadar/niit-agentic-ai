@@ -11,3 +11,7 @@ node_modules/
 .pytest_cache/
 .ruff_cache/
 *.egg-info/
+
+# Local-only real Auth0 tenant credentials — never commit, see HANDOVER.md
+docs/auth0-creds.txt
+docs/auth0-users.txt

@@ -4,6 +4,8 @@
 
 export type Route = "RAG" | "SQL" | "HYBRID" | "CLARIFY";
 export type CitationStatus = "confirmed" | "unverified";
+/** Which generation path produced the answer — added by specs/003-auth0-access-tier. */
+export type AnswerMode = "full_ai" | "fallback";
 
 export interface Source {
   paper_id: number;
@@ -29,7 +31,10 @@ export type SSEEvent =
       data: { claim: string; node_id: string; status: CitationStatus };
     }
   | { event: "guardrail_flag"; data: { claim: string; status: string } }
-  | { event: "done"; data: { final_confidence: number } };
+  | {
+      event: "done";
+      data: { final_confidence: number; answer_mode: AnswerMode; context_tokens: number };
+    };
 
 export type SSEEventName = SSEEvent["event"];
 
@@ -40,6 +45,7 @@ export interface QueryResponse {
   confidence: number;
   route_used: Route;
   sources: Source[];
+  answer_mode: AnswerMode;
 }
 
 export interface Author {
@@ -81,4 +87,26 @@ export interface PaperFilters {
   keyword?: string;
   page?: number;
   page_size?: number;
+}
+
+/** specs/002-user-paper-upload — mirrors src/backend/app/schemas/upload.py exactly. */
+export type BackendUploadStatus = "processing" | "ready" | "failed";
+
+export interface UploadAccepted {
+  paper_id: number;
+  filename: string;
+  upload_status: BackendUploadStatus;
+}
+
+export interface UploadListItemDTO {
+  paper_id: number;
+  filename: string;
+  upload_status: BackendUploadStatus;
+  status_detail: string | null;
+  uploaded_at: string;
+  expires_at: string | null;
+}
+
+export interface UploadListResponse {
+  items: UploadListItemDTO[];
 }

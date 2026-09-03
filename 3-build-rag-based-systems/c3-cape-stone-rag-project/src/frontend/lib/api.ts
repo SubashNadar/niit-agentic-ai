@@ -5,6 +5,8 @@ import type {
   PaperListResponse,
   QueryResponse,
   SSEEvent,
+  UploadAccepted,
+  UploadListResponse,
 } from "./types";
 
 /**
@@ -68,6 +70,26 @@ export async function getPaper(paperId: number): Promise<PaperDetail> {
 }
 
 /**
+ * specs/003-auth0-access-tier: only attach Authorization when a token is present.
+ * Callers (QueryChat) fetch a fresh token via Auth0's getAccessTokenSilently()
+ * before calling — when the user isn't authenticated, no header is sent at all,
+ * and the backend's fail-open gate treats that identically to an invalid one
+ * (contracts/auth-gating.md), so there's no special "logged out" request shape.
+ */
+function authHeaders(accessToken?: string): Record<string, string> {
+  return accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
+}
+
+/**
+ * specs/002-user-paper-upload: only attach X-Session-Id when one is given. Absent, the
+ * backend treats a request exactly as it already does for every client that predates
+ * this feature — shared-corpus-only, no uploads considered.
+ */
+function sessionHeaders(sessionId?: string): Record<string, string> {
+  return sessionId ? { "X-Session-Id": sessionId } : {};
+}
+
+/**
  * POST /api/v1/query — non-streaming fallback. The main chat UI uses
  * postQueryStream instead; this exists for callers that want a single
  * final response with no intermediate SSE events.
@@ -75,10 +97,16 @@ export async function getPaper(paperId: number): Promise<PaperDetail> {
 export async function postQuery(
   query: string,
   conversationId?: string,
+  accessToken?: string,
+  sessionId?: string,
 ): Promise<QueryResponse> {
   const res = await fetch(`${API_BASE_URL}/api/v1/query`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeaders(accessToken),
+      ...sessionHeaders(sessionId),
+    },
     body: JSON.stringify({ query, conversation_id: conversationId }),
   });
   await assertOk(res);
@@ -95,10 +123,16 @@ export async function* postQueryStream(
   query: string,
   conversationId?: string,
   signal?: AbortSignal,
+  accessToken?: string,
+  sessionId?: string,
 ): AsyncGenerator<SSEEvent, void, unknown> {
   const res = await fetch(`${API_BASE_URL}/api/v1/query/stream`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeaders(accessToken),
+      ...sessionHeaders(sessionId),
+    },
     body: JSON.stringify({ query, conversation_id: conversationId }),
     signal,
   });
@@ -107,4 +141,38 @@ export async function* postQueryStream(
     throw new ApiError("Response had no readable body", res.status);
   }
   yield* parseSSE(res.body);
+}
+
+/** POST /api/v1/uploads (multipart) — specs/002-user-paper-upload. */
+export async function uploadPaper(
+  file: File,
+  sessionId: string,
+): Promise<UploadAccepted> {
+  const formData = new FormData();
+  formData.append("file", file);
+  const res = await fetch(`${API_BASE_URL}/api/v1/uploads`, {
+    method: "POST",
+    headers: sessionHeaders(sessionId),
+    body: formData,
+  });
+  await assertOk(res);
+  return res.json() as Promise<UploadAccepted>;
+}
+
+/** GET /api/v1/uploads */
+export async function listUploads(sessionId: string): Promise<UploadListResponse> {
+  const res = await fetch(`${API_BASE_URL}/api/v1/uploads`, {
+    headers: sessionHeaders(sessionId),
+  });
+  await assertOk(res);
+  return res.json() as Promise<UploadListResponse>;
+}
+
+/** DELETE /api/v1/uploads/{paper_id} */
+export async function deleteUpload(paperId: number, sessionId: string): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/api/v1/uploads/${paperId}`, {
+    method: "DELETE",
+    headers: sessionHeaders(sessionId),
+  });
+  await assertOk(res);
 }

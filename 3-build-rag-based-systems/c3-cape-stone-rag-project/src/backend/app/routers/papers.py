@@ -1,5 +1,12 @@
 """GET /api/v1/papers and GET /api/v1/papers/{paper_id} — real routes (not stubs) over
 the seeded metadata schema, filterable by year/venue/author/keyword.
+
+specs/002-user-paper-upload: both routes are scoped to the shared corpus
+(`owner_session_id IS NULL`) — a session-scoped upload is never listed here regardless
+of whose session is asking, since it has no curated bibliographic metadata (authors,
+keywords, citation graph) to browse and is reached through GET /api/v1/uploads instead.
+Without this filter, every uploaded paper would leak into the public papers list for
+every visitor, which is a stronger violation than "just" leaking to another session.
 """
 
 from fastapi import APIRouter, HTTPException, Query
@@ -47,9 +54,13 @@ def list_papers(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
 ) -> PaperListResponse:
-    stmt = select(Paper).where(Paper.is_latest_version.is_(True)).options(
-        selectinload(Paper.paper_authors).selectinload(PaperAuthor.author),
-        selectinload(Paper.paper_keywords).selectinload(PaperKeyword.keyword),
+    stmt = (
+        select(Paper)
+        .where(Paper.is_latest_version.is_(True), Paper.owner_session_id.is_(None))
+        .options(
+            selectinload(Paper.paper_authors).selectinload(PaperAuthor.author),
+            selectinload(Paper.paper_keywords).selectinload(PaperKeyword.keyword),
+        )
     )
     if year is not None:
         stmt = stmt.where(Paper.publication_year == year)
@@ -79,7 +90,7 @@ def list_papers(
 def get_paper(db: DbSession, paper_id: int) -> PaperDetail:
     stmt = (
         select(Paper)
-        .where(Paper.paper_id == paper_id)
+        .where(Paper.paper_id == paper_id, Paper.owner_session_id.is_(None))
         .options(
             selectinload(Paper.paper_authors).selectinload(PaperAuthor.author),
             selectinload(Paper.paper_keywords).selectinload(PaperKeyword.keyword),

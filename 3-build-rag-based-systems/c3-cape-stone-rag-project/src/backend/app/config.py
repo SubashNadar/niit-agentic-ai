@@ -1,10 +1,13 @@
 """Application settings loaded from the environment (and `.env` in local dev).
 
-Only `DATABASE_URL` is required. The LLM/embedding API keys are intentionally optional —
+Only `DATABASE_URL` is required. The Azure OpenAI credentials are intentionally optional —
 every service that would use them (routing classifier Stage 2, the LLM client, the
-embedding client) must check `settings.has_anthropic_key` / `settings.has_openai_key` and
-fall back to a documented offline behavior rather than crash. See STRATEGY.md's routing
-and generation sections and the constitution's "offline-safe by default" constraint.
+embedding client) must check `settings.has_azure_openai` and fall back to a documented
+offline behavior rather than crash. See STRATEGY.md's routing and generation sections and
+the constitution's "offline-safe by default" constraint.
+
+One Azure OpenAI resource hosts both the chat and embedding deployments (same endpoint/key,
+distinct deployment names) — see src/backend/.env.example.
 """
 
 from functools import lru_cache
@@ -16,9 +19,21 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str = "postgresql+psycopg://researchhub:researchhub@localhost:5432/researchhub"
-    anthropic_api_key: str | None = None
-    openai_api_key: str | None = None
+    azure_openai_api_key: str | None = None
+    azure_openai_endpoint: str | None = None
+    azure_openai_api_version: str = "2024-06-01"
+    azure_openai_embedding_deployment: str = "text-embedding-3-small"
+    azure_openai_chat_deployment: str = "gpt-4o-mini"
     mcp_server_url: str | None = None
+
+    # Auth0 — specs/003-auth0-access-tier. Optional, like the Azure OpenAI settings
+    # above: unset means the AI-access gate stays dormant and every request uses the
+    # offline fallback (constitution.md Principle VII). No client-secret field here —
+    # JWKS-based RS256 token verification never needs one.
+    auth0_domain: str | None = None
+    auth0_audience: str | None = None
+    auth0_required_permission: str = "access:llm"
+    auth0_jwks_timeout_seconds: float = 3.0
 
     # Routing confidence gate — STRATEGY.md §4: below this, force CLARIFY rather than
     # let the system silently guess on a route it isn't sure about.
@@ -30,14 +45,29 @@ class Settings(BaseSettings):
     cors_allow_origins: list[str] = ["http://localhost:3000"]
 
     @property
-    def has_anthropic_key(self) -> bool:
-        return bool(self.anthropic_api_key)
+    def has_azure_openai(self) -> bool:
+        return bool(self.azure_openai_api_key and self.azure_openai_endpoint)
 
     @property
-    def has_openai_key(self) -> bool:
-        return bool(self.openai_api_key)
+    def has_auth0(self) -> bool:
+        return bool(self.auth0_domain and self.auth0_audience)
 
 
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+def scoped_settings(settings: Settings, ai_permission: bool) -> Settings:
+    """specs/003-auth0-access-tier, research.md item 1: when `ai_permission` is
+    False, return a *new* Settings instance with the Azure OpenAI fields cleared, so
+    every `settings.has_azure_openai`-gated call site (classifier.py, embeddings.py,
+    llm_client.py) falls back to its existing, already-tested offline behavior —
+    unchanged code, just a different settings object. Never mutates the cached
+    `get_settings()` singleton (that would leak across concurrent requests).
+    """
+    if ai_permission:
+        return settings
+    return settings.model_copy(
+        update={"azure_openai_api_key": None, "azure_openai_endpoint": None}
+    )

@@ -1,11 +1,12 @@
 """Embedding client for chunk/query vectors.
 
-Real path: OpenAI `text-embedding-3-small` (1536-dim, matches app/db/models/chunk.py's
-`Vector(1536)` column). Offline fallback: a deterministic pseudo-embedding seeded from a
-hash of the text, so retrieval is still exercisable end-to-end (same text always
-produces the same vector, and cosine similarity between related fallback vectors is
-meaningless beyond "identical text is identical") when `OPENAI_API_KEY` is absent — this
-is explicitly a stand-in for demoing the pipeline shape, not a real semantic embedding.
+Real path: Azure OpenAI `text-embedding-3-small` deployment (1536-dim, matches
+app/db/models/chunk.py's `Vector(1536)` column). Offline fallback: a deterministic
+pseudo-embedding seeded from a hash of the text, so retrieval is still exercisable
+end-to-end (same text always produces the same vector, and cosine similarity between
+related fallback vectors is meaningless beyond "identical text is identical") when Azure
+OpenAI isn't configured — this is explicitly a stand-in for demoing the pipeline shape,
+not a real semantic embedding.
 """
 
 import hashlib
@@ -28,13 +29,21 @@ def _fallback_embedding(text: str) -> list[float]:
 
 
 def embed_text(text: str, settings: Settings) -> list[float]:
-    if settings.has_openai_key:
+    if settings.has_azure_openai:
         try:
-            import openai
+            from openai import AzureOpenAI
 
-            client = openai.OpenAI(api_key=settings.openai_api_key)
-            response = client.embeddings.create(model="text-embedding-3-small", input=text)
+            client = AzureOpenAI(
+                api_key=settings.azure_openai_api_key,
+                azure_endpoint=settings.azure_openai_endpoint,
+                api_version=settings.azure_openai_api_version,
+            )
+            response = client.embeddings.create(
+                model=settings.azure_openai_embedding_deployment, input=text
+            )
             return response.data[0].embedding
         except Exception:  # noqa: BLE001 - fall back rather than crash the request
-            logger.warning("OpenAI embedding call failed; using offline fallback", exc_info=True)
+            logger.warning(
+                "Azure OpenAI embedding call failed; using offline fallback", exc_info=True
+            )
     return _fallback_embedding(text)

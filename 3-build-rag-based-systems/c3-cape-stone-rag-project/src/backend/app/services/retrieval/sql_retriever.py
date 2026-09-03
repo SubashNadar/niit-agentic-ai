@@ -21,12 +21,18 @@ from app.db.models.paper import Author, Citation, Keyword, Paper, PaperAuthor, P
 _TITLE_STOPWORDS = {"the", "paper", "a", "an"}
 
 
-def _find_paper_by_fuzzy_title(db: Session, fragment: str) -> Paper | None:
-    """Best-effort title match: case-insensitive substring, either direction."""
+def _find_paper_by_fuzzy_title(
+    db: Session, fragment: str, owner_session_id: str | None
+) -> Paper | None:
+    """Best-effort title match: case-insensitive substring, either direction. Scoped
+    (Constitution Principle VI) — an unscoped scan here would let one session discover
+    another session's uploaded paper by title guess, even without matching any other
+    field.
+    """
     fragment = fragment.strip().strip("?.,'\"")
     if not fragment:
         return None
-    papers = db.execute(select(Paper)).scalars().all()
+    papers = db.execute(_session_scope_papers(select(Paper), owner_session_id)).scalars().all()
     fragment_lower = fragment.lower()
     for paper in papers:
         if fragment_lower in paper.title.lower() or paper.title.lower() in fragment_lower:
@@ -42,14 +48,31 @@ def _find_paper_by_fuzzy_title(db: Session, fragment: str) -> Paper | None:
     return best if best_overlap > 0 else None
 
 
+def _session_scope_papers(stmt, owner_session_id: str | None):
+    """specs/002-user-paper-upload, Constitution Principle VI — see the identical
+    filter in vector_retriever.py's `_session_scope`. Applied directly to `Paper` here
+    since this query doesn't go through `Chunk`.
+    """
+    return stmt.where(
+        (Paper.owner_session_id.is_(None)) | (Paper.owner_session_id == owner_session_id),
+        (Paper.expires_at.is_(None)) | (Paper.expires_at > func.now()),
+    )
+
+
 def candidate_paper_ids(
-    db: Session, years: list[int], authors: list[str], topics: list[str]
+    db: Session,
+    years: list[int],
+    authors: list[str],
+    topics: list[str],
+    owner_session_id: str | None,
 ) -> list[int]:
     """STRATEGY.md §4 Stage 3 step 1: run the SQL sub-query to get a candidate
     paper-ID set before vector search is constrained to it. Any combination of filters
-    is AND-ed; no filters means "all papers" (HYBRID/RAG then search the whole corpus).
+    is AND-ed; no filters means "all papers" (HYBRID/RAG then search the whole corpus) —
+    scoped to the requesting session, never another session's uploads.
     """
     stmt = select(Paper.paper_id).where(Paper.is_latest_version.is_(True))
+    stmt = _session_scope_papers(stmt, owner_session_id)
     if years:
         stmt = stmt.where(Paper.publication_year.in_(years))
     if authors:
@@ -66,7 +89,11 @@ def candidate_paper_ids(
 
 
 def keyword_search_chunks(
-    db: Session, query_text: str, paper_ids: list[int] | None = None, limit: int = 30
+    db: Session,
+    query_text: str,
+    owner_session_id: str | None,
+    paper_ids: list[int] | None = None,
+    limit: int = 30,
 ) -> list[tuple[Chunk, float]]:
     """Sparse half of hybrid retrieval: Postgres full-text search via `ts_rank` against
     the generated `content_tsv` column (STRATEGY.md §3 — critical for exact matches on
@@ -76,22 +103,32 @@ def keyword_search_chunks(
     rank = func.ts_rank(Chunk.content_tsv, tsquery)
     stmt = (
         select(Chunk, rank.label("rank"))
+        .join(Paper, Paper.paper_id == Chunk.paper_id)
         .where(Chunk.content_tsv.op("@@")(tsquery))
         .where(Chunk.is_latest_version.is_(True))
     )
+    stmt = _session_scope_papers(stmt, owner_session_id)
     if paper_ids is not None:
         stmt = stmt.where(Chunk.paper_id.in_(paper_ids))
     stmt = stmt.order_by(rank.desc()).limit(limit)
     return [(row[0], float(row[1])) for row in db.execute(stmt).all()]
 
 
-def resolve_sql_answer(db: Session, query: str, years: list[int]) -> tuple[str, list[Paper]]:
-    """Rule-based resolver for the pure-SQL route. Returns (answer_text, source_papers)."""
+def resolve_sql_answer(
+    db: Session, query: str, years: list[int], owner_session_id: str | None
+) -> tuple[str, list[Paper]]:
+    """Rule-based resolver for the pure-SQL route. Returns (answer_text, source_papers).
+    Every Paper query here is scoped (Constitution Principle VI) — even an aggregate
+    count must never reflect another session's uploads, and a fuzzy title match must
+    never surface another session's paper's existence.
+    """
     q = query.strip().lower()
 
     # "how many papers [were published in|in] <year>?"
     if "how many papers" in q:
-        stmt = select(Paper).where(Paper.is_latest_version.is_(True))
+        stmt = _session_scope_papers(
+            select(Paper).where(Paper.is_latest_version.is_(True)), owner_session_id
+        )
         if years:
             stmt = stmt.where(Paper.publication_year.in_(years))
         papers = list(db.execute(stmt).scalars().all())
@@ -101,7 +138,7 @@ def resolve_sql_answer(db: Session, query: str, years: list[int]) -> tuple[str, 
     # "list all authors of <title>" / "who wrote/authored <title>"
     m = re.search(r"(?:authors? of|who (?:wrote|authored))\s+(.+)", q)
     if m:
-        paper = _find_paper_by_fuzzy_title(db, m.group(1))
+        paper = _find_paper_by_fuzzy_title(db, m.group(1), owner_session_id)
         if paper is None:
             return "No paper in the corpus matches that title.", []
         authors = [
@@ -113,7 +150,7 @@ def resolve_sql_answer(db: Session, query: str, years: list[int]) -> tuple[str, 
     # "what venue was <title> published in"
     m = re.search(r"what venue was\s+(.+?)\s+published", q)
     if m:
-        paper = _find_paper_by_fuzzy_title(db, m.group(1))
+        paper = _find_paper_by_fuzzy_title(db, m.group(1), owner_session_id)
         if paper is None:
             return "No paper in the corpus matches that title.", []
         return f"'{paper.title}' was published in {paper.publication_venue}.", [paper]
@@ -121,7 +158,7 @@ def resolve_sql_answer(db: Session, query: str, years: list[int]) -> tuple[str, 
     # "what year was <title> published"
     m = re.search(r"what year was\s+(.+?)\s+published", q)
     if m:
-        paper = _find_paper_by_fuzzy_title(db, m.group(1))
+        paper = _find_paper_by_fuzzy_title(db, m.group(1), owner_session_id)
         if paper is None:
             return "No paper in the corpus matches that title.", []
         return f"'{paper.title}' was published in {paper.publication_year}.", [paper]
@@ -131,7 +168,7 @@ def resolve_sql_answer(db: Session, query: str, years: list[int]) -> tuple[str, 
         r"how many citations?\s+(?:does\s+)?(.+?)\s+have", q
     )
     if m:
-        paper = _find_paper_by_fuzzy_title(db, m.group(1))
+        paper = _find_paper_by_fuzzy_title(db, m.group(1), owner_session_id)
         if paper is None:
             return "No paper in the corpus matches that title.", []
         return f"'{paper.title}' has {paper.citation_count} citations.", [paper]
@@ -139,7 +176,7 @@ def resolve_sql_answer(db: Session, query: str, years: list[int]) -> tuple[str, 
     # "how many papers cite <title>"
     m = re.search(r"how many papers cite\s+(.+)", q)
     if m:
-        paper = _find_paper_by_fuzzy_title(db, m.group(1))
+        paper = _find_paper_by_fuzzy_title(db, m.group(1), owner_session_id)
         if paper is None:
             return "No paper in the corpus matches that title.", []
         count = db.execute(
@@ -153,11 +190,12 @@ def resolve_sql_answer(db: Session, query: str, years: list[int]) -> tuple[str, 
     m = re.search(r"papers? by\s+(.+)", q)
     if m:
         name_fragment = m.group(1).strip().strip("?.,'\"")
-        stmt = (
+        stmt = _session_scope_papers(
             select(Paper)
             .join(PaperAuthor)
             .join(Author)
-            .where(func.lower(Author.name).like(f"%{name_fragment.lower()}%"))
+            .where(func.lower(Author.name).like(f"%{name_fragment.lower()}%")),
+            owner_session_id,
         )
         papers = list(db.execute(stmt.distinct()).scalars().all())
         if not papers:
@@ -167,7 +205,9 @@ def resolve_sql_answer(db: Session, query: str, years: list[int]) -> tuple[str, 
 
     # Fallback: no specific pattern matched — return the count filtered by any parsed
     # year, which is the most common single SQL intent and a safe default.
-    stmt = select(Paper).where(Paper.is_latest_version.is_(True))
+    stmt = _session_scope_papers(
+        select(Paper).where(Paper.is_latest_version.is_(True)), owner_session_id
+    )
     if years:
         stmt = stmt.where(Paper.publication_year.in_(years))
     papers = list(db.execute(stmt).scalars().all())

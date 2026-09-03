@@ -4,11 +4,12 @@ against the Alembic-created schema (NOT by executing the raw .sql file, whose ow
 `CREATE TABLE` statements would conflict with the Alembic-managed tables).
 
 Also inserts one `Chunk` row per paper (`node_type=ABSTRACT`) embedding the paper's
-abstract. Embeddings use a real OpenAI `text-embedding-3-small` call when
-`OPENAI_API_KEY` is set; otherwise app.services.retrieval.embeddings.embed_text falls
-back to a deterministic pseudo-embedding seeded from a hash of the abstract text (see
-that module's docstring) — the system must remain fully runnable and testable with zero
-API keys configured, per constitution.md.
+abstract. Embeddings use a real Azure OpenAI `text-embedding-3-small` deployment call
+when AZURE_OPENAI_API_KEY/AZURE_OPENAI_ENDPOINT are set; otherwise
+app.services.retrieval.embeddings.embed_text falls back to a deterministic
+pseudo-embedding seeded from a hash of the abstract text (see that module's docstring) —
+the system must remain fully runnable and testable with zero API keys configured, per
+constitution.md.
 
 Idempotent: re-running this script is a no-op if papers already exist.
 """
@@ -290,12 +291,15 @@ def seed() -> None:
 
         session.flush()
 
-        if settings.has_openai_key:
-            logger.info("OPENAI_API_KEY set — embedding abstracts via text-embedding-3-small.")
+        if settings.has_azure_openai:
+            logger.info(
+                "Azure OpenAI configured — embedding abstracts via %s.",
+                settings.azure_openai_embedding_deployment,
+            )
         else:
             logger.info(
-                "OPENAI_API_KEY not set — using deterministic offline fallback embeddings "
-                "(see app/services/retrieval/embeddings.py)."
+                "Azure OpenAI not configured — using deterministic offline fallback "
+                "embeddings (see app/services/retrieval/embeddings.py)."
             )
         for paper in papers:
             embedding = embed_text(paper.abstract, settings)

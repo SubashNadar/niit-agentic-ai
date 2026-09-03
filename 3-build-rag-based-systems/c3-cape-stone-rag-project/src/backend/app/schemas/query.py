@@ -23,6 +23,19 @@ class CitationStatus(StrEnum):
     unverified = "unverified"
 
 
+class AnswerMode(StrEnum):
+    """Which generation path actually produced this answer — added by
+    specs/003-auth0-access-tier (constitution.md Principle III amendment, v1.2.0).
+    Derived from the same effective-settings flag that gated the real generation
+    call, never from permission status alone, so it's always truthful even when a
+    permitted user still gets `fallback` because Azure OpenAI itself isn't
+    configured.
+    """
+
+    full_ai = "full_ai"
+    fallback = "fallback"
+
+
 class QueryRequest(BaseModel):
     query: str = Field(min_length=1, max_length=2000)
 
@@ -46,3 +59,4 @@ class QueryResponse(BaseModel):
     confidence: float
     route_used: RouteUsed
     sources: list[SourceOut] = []
+    answer_mode: AnswerMode

@@ -28,8 +28,9 @@ uv sync
 
 ```bash
 cp .env.example .env
-# Leave ANTHROPIC_API_KEY / OPENAI_API_KEY unset to exercise the offline fallback path,
-# or set them to exercise real LLM routing/generation/embeddings.
+# Leave AZURE_OPENAI_API_KEY / AZURE_OPENAI_ENDPOINT unset to exercise the offline
+# fallback path, or set them (+ deployment names) to exercise real LLM
+# routing/generation/embeddings against your Azure OpenAI resource.
 ```
 
 ## 4. Run migrations
@@ -48,9 +49,10 @@ uv run python scripts/seed_dev_data.py
 ```
 Inserts the exact 6 papers / 10 authors / keywords / citations from
 `docs/requirements/sample_database_schema.sql`, plus one abstract `Chunk` per paper. If
-`OPENAI_API_KEY` is set, abstracts are embedded via `text-embedding-3-small`; otherwise a
-deterministic fallback vector is generated (seeded from a hash of the text) so retrieval
-is still exercisable offline — see the comment in `seed_dev_data.py` for details.
+Azure OpenAI is configured, abstracts are embedded via the
+`AZURE_OPENAI_EMBEDDING_DEPLOYMENT` deployment (`text-embedding-3-small` by default);
+otherwise a deterministic fallback vector is generated (seeded from a hash of the text) so
+retrieval is still exercisable offline — see the comment in `seed_dev_data.py` for details.
 
 ## 6. Run the app
 
@@ -79,7 +81,7 @@ curl -N -X POST localhost:8000/api/v1/query/stream \
 This is the expected grading/demo environment. Verify explicitly:
 
 ```bash
-unset ANTHROPIC_API_KEY OPENAI_API_KEY
+unset AZURE_OPENAI_API_KEY AZURE_OPENAI_ENDPOINT
 uv run uvicorn app.main:app --port 8000 &
 curl -X POST localhost:8000/api/v1/query -H "Content-Type: application/json" \
   -d '{"query":"how many papers were published in 2019?"}'

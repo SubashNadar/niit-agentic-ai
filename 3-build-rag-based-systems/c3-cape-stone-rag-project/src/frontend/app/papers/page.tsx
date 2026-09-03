@@ -75,19 +75,19 @@ export default function PapersPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50 sm:text-3xl">
+        <h1 className="font-[family-name:var(--font-display)] text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
           Browse papers
         </h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        <p className="mt-1 text-sm text-ink-soft">
           Filter the ingested corpus by year, venue, author, or keyword.
         </p>
       </div>
 
       <form
         onSubmit={applyFilters}
-        className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800 sm:grid-cols-4"
+        className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-surface p-4 sm:grid-cols-4"
       >
-        <label className="flex flex-col gap-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+        <label className="flex flex-col gap-1 text-xs font-medium text-ink-faint">
           Year
           <input
             type="number"
@@ -98,10 +98,10 @@ export default function PapersPage() {
                 year: e.target.value ? Number(e.target.value) : undefined,
               }))
             }
-            className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+            className="rounded-md border border-border-strong bg-surface px-2 py-1.5 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
           />
         </label>
-        <label className="flex flex-col gap-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+        <label className="flex flex-col gap-1 text-xs font-medium text-ink-faint">
           Venue
           <input
             type="text"
@@ -109,10 +109,10 @@ export default function PapersPage() {
             onChange={(e) =>
               setPendingFilters((prev) => ({ ...prev, venue: e.target.value }))
             }
-            className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+            className="rounded-md border border-border-strong bg-surface px-2 py-1.5 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
           />
         </label>
-        <label className="flex flex-col gap-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+        <label className="flex flex-col gap-1 text-xs font-medium text-ink-faint">
           Author
           <input
             type="text"
@@ -123,10 +123,10 @@ export default function PapersPage() {
                 author: e.target.value,
               }))
             }
-            className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+            className="rounded-md border border-border-strong bg-surface px-2 py-1.5 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
           />
         </label>
-        <label className="flex flex-col gap-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+        <label className="flex flex-col gap-1 text-xs font-medium text-ink-faint">
           Keyword
           <input
             type="text"
@@ -137,13 +137,13 @@ export default function PapersPage() {
                 keyword: e.target.value,
               }))
             }
-            className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+            className="rounded-md border border-border-strong bg-surface px-2 py-1.5 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
           />
         </label>
         <div className="col-span-2 flex items-end gap-2 sm:col-span-4">
           <button
             type="submit"
-            className="rounded-lg bg-indigo-600 px-4 py-1.5 text-sm font-semibold text-white hover:bg-indigo-500"
+            className="rounded-md bg-accent px-4 py-1.5 text-sm font-semibold text-accent-ink hover:opacity-90"
           >
             Apply filters
           </button>
@@ -153,7 +153,7 @@ export default function PapersPage() {
               setPendingFilters(EMPTY_FILTERS);
               setFilters(EMPTY_FILTERS);
             }}
-            className="rounded-lg px-4 py-1.5 text-sm font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+            className="rounded-md px-4 py-1.5 text-sm font-medium text-ink-soft hover:text-ink"
           >
             Reset
           </button>
@@ -163,21 +163,21 @@ export default function PapersPage() {
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
+          className="rounded-lg border border-bad/30 bg-bad-soft p-4 text-sm text-bad"
         >
           <p className="font-medium">Couldn&apos;t load papers</p>
-          <p className="mt-1 text-red-600 dark:text-red-400">{error}</p>
+          <p className="mt-1 text-bad">{error}</p>
         </div>
       )}
 
       {!error && loading && (
-        <p className="text-sm text-slate-400 dark:text-slate-500">
+        <p className="text-sm text-ink-faint">
           Loading papers...
         </p>
       )}
 
       {!error && !loading && papers.length === 0 && (
-        <p className="text-sm text-slate-400 dark:text-slate-500">
+        <p className="text-sm text-ink-faint">
           No papers match those filters.
         </p>
       )}
@@ -189,15 +189,15 @@ export default function PapersPage() {
               <Link
                 key={paper.paper_id}
                 href={`/papers/${paper.paper_id}`}
-                className="group flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-4 transition-all hover:border-indigo-300 hover:shadow-md dark:border-slate-700 dark:bg-slate-800 dark:hover:border-indigo-500/50"
+                className="group flex flex-col gap-2 rounded-md border border-l-2 border-border border-l-accent bg-surface p-4 transition-all hover:border-accent hover:shadow-md"
               >
-                <h2 className="font-semibold text-slate-800 group-hover:text-indigo-600 dark:text-slate-100 dark:group-hover:text-indigo-400">
+                <h2 className="font-semibold text-ink group-hover:text-accent">
                   {paper.title}
                 </h2>
-                <p className="line-clamp-2 text-sm text-slate-500 dark:text-slate-400">
+                <p className="line-clamp-2 text-sm text-ink-soft">
                   {paper.abstract}
                 </p>
-                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400 dark:text-slate-500">
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-faint">
                   <span>{paper.publication_venue}</span>
                   <span>&middot;</span>
                   <span>{paper.publication_year}</span>
@@ -209,7 +209,7 @@ export default function PapersPage() {
           </div>
 
           <div className="flex items-center justify-between text-sm">
-            <span className="text-slate-400 dark:text-slate-500">
+            <span className="text-ink-faint">
               Page {page} of {totalPages} &middot; {total} papers
             </span>
             <div className="flex gap-2">
@@ -217,7 +217,7 @@ export default function PapersPage() {
                 type="button"
                 disabled={page <= 1}
                 onClick={() => goToPage(page - 1)}
-                className="rounded-lg border border-slate-300 px-3 py-1 font-medium text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="rounded-md border border-border-strong px-3 py-1 font-medium text-ink-soft hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Previous
               </button>
@@ -225,7 +225,7 @@ export default function PapersPage() {
                 type="button"
                 disabled={page >= totalPages}
                 onClick={() => goToPage(page + 1)}
-                className="rounded-lg border border-slate-300 px-3 py-1 font-medium text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="rounded-md border border-border-strong px-3 py-1 font-medium text-ink-soft hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Next
               </button>

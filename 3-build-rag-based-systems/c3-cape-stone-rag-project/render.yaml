@@ -15,10 +15,16 @@ services:
         fromDatabase:
           name: researchhub-db
           property: connectionString
-      - key: ANTHROPIC_API_KEY
+      - key: AZURE_OPENAI_API_KEY
         sync: false
-      - key: OPENAI_API_KEY
+      - key: AZURE_OPENAI_ENDPOINT
         sync: false
+      - key: AZURE_OPENAI_API_VERSION
+        value: "2024-06-01"
+      - key: AZURE_OPENAI_EMBEDDING_DEPLOYMENT
+        value: text-embedding-3-small
+      - key: AZURE_OPENAI_CHAT_DEPLOYMENT
+        value: gpt-4o-mini
       - key: MCP_SERVER_URL
         sync: false
       - key: CORS_ALLOW_ORIGINS

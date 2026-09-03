@@ -1,7 +1,7 @@
 """Stage 2 of query routing (STRATEGY.md §4): LLM structured-output classifier for
 everything Stage 1's regex heuristics didn't catch.
 
-Offline-safe: when `ANTHROPIC_API_KEY` is not configured, `classify()` falls back to a
+Offline-safe: when Azure OpenAI is not configured, `classify()` falls back to a
 documented keyword-heuristic classifier instead of raising or hanging. This is not a
 silent degradation — the returned `RoutingDecision.reasoning` always says which path
 produced it, and confidence is deliberately capped lower for the offline path so the
@@ -78,24 +78,29 @@ def _offline_classify(query: str) -> RoutingDecision:
         route=route,
         confidence=confidence,
         entities=RoutingEntities(),
-        reasoning="offline keyword-heuristic classifier (no ANTHROPIC_API_KEY configured)",
+        reasoning="offline keyword-heuristic classifier (Azure OpenAI not configured)",
     )
 
 
 def _llm_classify(query: str, settings: Settings) -> RoutingDecision:
-    import anthropic
+    from openai import AzureOpenAI
 
-    client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
+    client = AzureOpenAI(
+        api_key=settings.azure_openai_api_key,
+        azure_endpoint=settings.azure_openai_endpoint,
+        api_version=settings.azure_openai_api_version,
+    )
     try:
-        message = client.messages.create(
-            model="claude-3-5-haiku-latest",
-            max_tokens=300,
-            system=_SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": query}],
+        response = client.chat.completions.create(
+            model=settings.azure_openai_chat_deployment,
+            max_completion_tokens=300,
+            response_format={"type": "json_object"},
+            messages=[
+                {"role": "system", "content": _SYSTEM_PROMPT},
+                {"role": "user", "content": query},
+            ],
         )
-        raw_text = "".join(
-            block.text for block in message.content if getattr(block, "type", None) == "text"
-        )
+        raw_text = response.choices[0].message.content or "{}"
         payload = json.loads(raw_text)
         return RoutingDecision(
             route=payload["route"],
@@ -109,9 +114,9 @@ def _llm_classify(query: str, settings: Settings) -> RoutingDecision:
 
 
 def classify(query: str, settings: Settings) -> RoutingDecision:
-    """Classify `query` into a RoutingDecision. Uses the Anthropic API when
-    `settings.has_anthropic_key`, otherwise the offline keyword fallback.
+    """Classify `query` into a RoutingDecision. Uses Azure OpenAI when
+    `settings.has_azure_openai`, otherwise the offline keyword fallback.
     """
-    if settings.has_anthropic_key:
+    if settings.has_azure_openai:
         return _llm_classify(query, settings)
     return _offline_classify(query)

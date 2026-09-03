@@ -12,10 +12,11 @@ from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 
+from app.config import scoped_settings
 from app.db.models.escalation import Escalation
 from app.db.models.paper import Paper
-from app.dependencies import AppSettings, DbSession
-from app.schemas.query import QueryRequest, QueryResponse, RouteUsed, SourceOut
+from app.dependencies import AiPermission, AppSettings, DbSession, SessionId
+from app.schemas.query import AnswerMode, QueryRequest, QueryResponse, RouteUsed, SourceOut
 from app.services.generation.synthesizer import build_citation_drafts, synthesize_full_answer
 from app.services.guardrails.pipeline import filter_relevant_chunks, run_post_generation_guardrails
 from app.services.retrieval.embeddings import embed_text
@@ -42,8 +43,17 @@ def _paper_titles(db, paper_ids: list[int]) -> dict[int, str]:
 
 
 @router.post("", response_model=QueryResponse)
-def query(payload: QueryRequest, db: DbSession, settings: AppSettings) -> QueryResponse:
-    decision = route_query(payload.query, settings)
+def query(
+    payload: QueryRequest,
+    db: DbSession,
+    settings: AppSettings,
+    ai_permission: AiPermission,
+    session_id: SessionId = None,
+) -> QueryResponse:
+    eff_settings = scoped_settings(settings, ai_permission)
+    answer_mode = AnswerMode.full_ai if eff_settings.has_azure_openai else AnswerMode.fallback
+
+    decision = route_query(payload.query, eff_settings)
 
     if decision.route == "CLARIFY":
         return QueryResponse(
@@ -56,10 +66,13 @@ def query(payload: QueryRequest, db: DbSession, settings: AppSettings) -> QueryR
             confidence=decision.confidence,
             route_used=RouteUsed.CLARIFY,
             sources=[],
+            answer_mode=answer_mode,
         )
 
     if decision.route == "SQL":
-        answer, source_papers = resolve_sql_answer(db, payload.query, decision.entities.years)
+        answer, source_papers = resolve_sql_answer(
+            db, payload.query, decision.entities.years, session_id
+        )
         return QueryResponse(
             answer=answer,
             citations=[],
@@ -68,17 +81,26 @@ def query(payload: QueryRequest, db: DbSession, settings: AppSettings) -> QueryR
             sources=[
                 SourceOut(paper_id=p.paper_id, title=p.title, score=1.0) for p in source_papers
             ],
+            answer_mode=answer_mode,
         )
 
     paper_ids: list[int] | None = None
     if decision.route == "HYBRID":
         paper_ids = candidate_paper_ids(
-            db, decision.entities.years, decision.entities.authors, decision.entities.topics
+            db,
+            decision.entities.years,
+            decision.entities.authors,
+            decision.entities.topics,
+            session_id,
         )
 
-    query_embedding = embed_text(payload.query, settings)
-    dense_results = vector_search_chunks(db, query_embedding, paper_ids=paper_ids, limit=30)
-    sparse_results = keyword_search_chunks(db, payload.query, paper_ids=paper_ids, limit=30)
+    query_embedding = embed_text(payload.query, eff_settings)
+    dense_results = vector_search_chunks(
+        db, query_embedding, session_id, paper_ids=paper_ids, limit=30
+    )
+    sparse_results = keyword_search_chunks(
+        db, payload.query, session_id, paper_ids=paper_ids, limit=30
+    )
     fused = reciprocal_rank_fusion(dense_results, sparse_results, top_n=8)
     filtered_chunks, _relevance_result = filter_relevant_chunks(
         fused, settings.relevance_floor_score
@@ -95,7 +117,7 @@ def query(payload: QueryRequest, db: DbSession, settings: AppSettings) -> QueryR
         for c in filtered_chunks
     ]
 
-    answer = synthesize_full_answer(payload.query, filtered_chunks, settings)
+    answer = synthesize_full_answer(payload.query, filtered_chunks, eff_settings)
     citation_drafts = build_citation_drafts(filtered_chunks)
     retrieved_paper_ids = {c.paper_id for c in filtered_chunks}
     verified_citations, pipeline_result = run_post_generation_guardrails(
@@ -121,15 +143,21 @@ def query(payload: QueryRequest, db: DbSession, settings: AppSettings) -> QueryR
         confidence=pipeline_result.final_confidence,
         route_used=RouteUsed(decision.route),
         sources=sources,
+        answer_mode=answer_mode,
     )
 
 
 @router.post("/stream")
 async def query_stream(
-    payload: QueryRequest, request: Request, db: DbSession, settings: AppSettings
+    payload: QueryRequest,
+    request: Request,
+    db: DbSession,
+    settings: AppSettings,
+    ai_permission: AiPermission,
+    session_id: SessionId = None,
 ):
     async def event_source():
-        for sse_line in stream_query(db, payload.query, settings):
+        for sse_line in stream_query(db, payload.query, settings, ai_permission, session_id):
             if await request.is_disconnected():
                 logger.info("Client disconnected mid-stream; aborting generation.")
                 break

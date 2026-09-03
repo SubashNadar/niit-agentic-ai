@@ -10,6 +10,8 @@ Event sequence emitted by POST /api/v1/query/stream, in order:
 
 from pydantic import BaseModel
 
+from app.schemas.query import AnswerMode
+
 
 class RoutingDecisionEvent(BaseModel):
     route: str
@@ -47,6 +49,8 @@ class GuardrailFlagEvent(BaseModel):
 
 class DoneEvent(BaseModel):
     final_confidence: float
+    answer_mode: AnswerMode
+    context_tokens: int
 
 
 def to_sse_line(event: str, data: BaseModel) -> str:

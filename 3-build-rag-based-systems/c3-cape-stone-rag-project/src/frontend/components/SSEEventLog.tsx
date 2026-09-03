@@ -1,39 +1,49 @@
+import {
+  CheckCircle2,
+  Compass,
+  Flag,
+  FlagTriangleRight,
+  Search,
+  type LucideIcon,
+} from "lucide-react";
 import type { SSEEvent } from "@/lib/types";
 
 interface SSEEventLogProps {
   events: SSEEvent[];
 }
 
-function describe(event: SSEEvent): { icon: string; text: string } | null {
+function describe(
+  event: SSEEvent,
+): { Icon: LucideIcon; text: string } | null {
   switch (event.event) {
     case "routing_decision":
       return {
-        icon: "\u{1F9ED}",
+        Icon: Compass,
         text: `Routed to ${event.data.route} (${Math.round(event.data.confidence * 100)}% confidence)`,
       };
     case "retrieval_started":
       return {
-        icon: "\u{1F50D}",
+        Icon: Search,
         text: `Searching ${event.data.candidate_papers} candidate paper${event.data.candidate_papers === 1 ? "" : "s"}...`,
       };
     case "sources_retrieved":
       return {
-        icon: "\u{1F4DA}",
+        Icon: Search,
         text: `Found ${event.data.sources.length} relevant source${event.data.sources.length === 1 ? "" : "s"}`,
       };
     case "citation_verified":
       return {
-        icon: event.data.status === "confirmed" ? "✅" : "⚠️",
+        Icon: event.data.status === "confirmed" ? CheckCircle2 : Flag,
         text: `Citation ${event.data.status}: "${event.data.claim}"`,
       };
     case "guardrail_flag":
       return {
-        icon: "\u{1F6A9}",
+        Icon: FlagTriangleRight,
         text: `Guardrail flag (${event.data.status}): "${event.data.claim}"`,
       };
     case "done":
       return {
-        icon: "\u{1F3C1}",
+        Icon: CheckCircle2,
         text: `Completed — final confidence ${Math.round(event.data.final_confidence * 100)}%`,
       };
     case "token":
@@ -58,15 +68,13 @@ export function SSEEventLog({ events }: SSEEventLogProps) {
       ): e is {
         event: SSEEvent;
         i: number;
-        described: { icon: string; text: string };
+        described: { Icon: LucideIcon; text: string };
       } => e.described !== null,
     );
 
   if (entries.length === 0) {
     return (
-      <p className="text-xs text-slate-400 dark:text-slate-500">
-        No pipeline events yet.
-      </p>
+      <p className="text-xs text-ink-faint">No pipeline events yet.</p>
     );
   }
 
@@ -75,9 +83,12 @@ export function SSEEventLog({ events }: SSEEventLogProps) {
       {entries.map(({ event, i, described }) => (
         <li
           key={`${event.event}-${i}`}
-          className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-300"
+          className="flex items-start gap-2 text-xs text-ink-soft"
         >
-          <span aria-hidden="true">{described.icon}</span>
+          <described.Icon
+            aria-hidden="true"
+            className="mt-0.5 h-3.5 w-3.5 flex-none text-ink-faint"
+          />
           <span>{described.text}</span>
         </li>
       ))}

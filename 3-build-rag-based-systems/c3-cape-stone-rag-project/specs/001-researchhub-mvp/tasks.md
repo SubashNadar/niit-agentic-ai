@@ -31,8 +31,10 @@ parallel workstream against the same contracts).
 
 ## Phase 2: Foundational (Blocking Prerequisites)
 
-- [x] T005 `app/config.py` — pydantic-settings: `DATABASE_URL`, `ANTHROPIC_API_KEY`,
-      `OPENAI_API_KEY`, `MCP_SERVER_URL` (all optional except `DATABASE_URL`)
+- [x] T005 `app/config.py` — pydantic-settings: `DATABASE_URL`, `AZURE_OPENAI_API_KEY`,
+      `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_VERSION`,
+      `AZURE_OPENAI_EMBEDDING_DEPLOYMENT`, `AZURE_OPENAI_CHAT_DEPLOYMENT`,
+      `MCP_SERVER_URL` (all optional except `DATABASE_URL`)
 - [x] T006 `app/db/base.py` — `Base`, engine, `SessionLocal`
 - [x] T007 [P] `app/db/models/paper.py` — Paper/Author/PaperAuthor/Keyword/PaperKeyword/Citation
 - [x] T008 [P] `app/db/models/chunk.py` — Chunk (pgvector column, tsvector computed column)
@@ -69,7 +71,7 @@ keys emits the full ordered SSE event sequence.
 - [x] T023 [P] [US1] `app/services/retrieval/embeddings.py` — OpenAI embedding call + deterministic offline fallback
 - [x] T024 [P] [US1] `app/services/retrieval/vector_retriever.py` — pgvector cosine search
 - [x] T025 [P] [US1] `app/services/retrieval/sql_retriever.py` — full-text + metadata search, RRF fusion with vector results
-- [x] T026 [P] [US1] `app/services/generation/llm_client.py` — Anthropic/OpenAI call + stub token stream fallback
+- [x] T026 [P] [US1] `app/services/generation/llm_client.py` — Azure OpenAI chat call + stub token stream fallback
 - [x] T027 [US1] `app/services/generation/synthesizer.py` — builds `{answer, citations[]}` from retrieved chunks
 - [x] T028 [US1] `app/services/guardrails/{schema_guardrail,relevance_floor,hallucinated_source,numeric_fidelity,citation_grounding,pipeline}.py`
 - [x] T029 [US1] `app/services/streaming/events.py` — Pydantic event models + `to_sse_line`

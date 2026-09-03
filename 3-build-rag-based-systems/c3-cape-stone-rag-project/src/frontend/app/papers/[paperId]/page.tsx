@@ -55,7 +55,7 @@ export default function PaperDetailPage() {
     <div className="flex flex-col gap-6">
       <Link
         href="/papers"
-        className="w-fit text-sm font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-400"
+        className="w-fit text-sm font-medium text-accent hover:opacity-80"
       >
         &larr; Back to papers
       </Link>
@@ -63,15 +63,15 @@ export default function PaperDetailPage() {
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
+          className="rounded-lg border border-bad/30 bg-bad-soft p-4 text-sm text-bad"
         >
           <p className="font-medium">Couldn&apos;t load this paper</p>
-          <p className="mt-1 text-red-600 dark:text-red-400">{error}</p>
+          <p className="mt-1 text-bad">{error}</p>
         </div>
       )}
 
       {!error && loading && (
-        <p className="text-sm text-slate-400 dark:text-slate-500">
+        <p className="text-sm text-ink-faint">
           Loading paper...
         </p>
       )}
@@ -79,10 +79,10 @@ export default function PaperDetailPage() {
       {!error && !loading && paper && (
         <article className="flex flex-col gap-6">
           <header className="flex flex-col gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50 sm:text-3xl">
+            <h1 className="font-[family-name:var(--font-display)] text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
               {paper.title}
             </h1>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-500 dark:text-slate-400">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-soft">
               <span>{paper.publication_venue}</span>
               <span>&middot;</span>
               <span>{paper.publication_year}</span>
@@ -104,7 +104,7 @@ export default function PaperDetailPage() {
               )}
             </div>
             {paper.authors.length > 0 && (
-              <p className="text-sm text-slate-600 dark:text-slate-300">
+              <p className="text-sm text-ink-soft">
                 {paper.authors
                   .map((a) =>
                     a.affiliation ? `${a.name} (${a.affiliation})` : a.name,
@@ -119,7 +119,7 @@ export default function PaperDetailPage() {
               {paper.keywords.map((kw) => (
                 <span
                   key={kw}
-                  className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                  className="rounded-md bg-surface-2 px-3 py-1 text-xs font-medium text-ink-soft"
                 >
                   {kw}
                 </span>
@@ -127,44 +127,44 @@ export default function PaperDetailPage() {
             </div>
           )}
 
-          <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
-            <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+          <section className="rounded-lg border border-l-4 border-border border-l-accent bg-surface p-5">
+            <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-faint">
               Abstract
             </h2>
-            <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+            <p className="text-sm leading-relaxed text-ink-soft">
               {paper.abstract}
             </p>
           </section>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <section className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
-              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+            <section className="rounded-lg border border-border bg-surface p-4">
+              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-faint">
                 Cites
               </h2>
               {paper.cited_papers.length > 0 ? (
-                <ul className="flex flex-col gap-1 text-sm text-slate-600 dark:text-slate-300">
+                <ul className="flex flex-col gap-1 text-sm text-ink-soft">
                   {paper.cited_papers.map((title) => (
                     <li key={title}>{title}</li>
                   ))}
                 </ul>
               ) : (
-                <p className="text-sm text-slate-400 dark:text-slate-500">
+                <p className="text-sm text-ink-faint">
                   None recorded.
                 </p>
               )}
             </section>
-            <section className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
-              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+            <section className="rounded-lg border border-border bg-surface p-4">
+              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-faint">
                 Cited by
               </h2>
               {paper.citing_papers.length > 0 ? (
-                <ul className="flex flex-col gap-1 text-sm text-slate-600 dark:text-slate-300">
+                <ul className="flex flex-col gap-1 text-sm text-ink-soft">
                   {paper.citing_papers.map((title) => (
                     <li key={title}>{title}</li>
                   ))}
                 </ul>
               ) : (
-                <p className="text-sm text-slate-400 dark:text-slate-500">
+                <p className="text-sm text-ink-faint">
                   None recorded.
                 </p>
               )}

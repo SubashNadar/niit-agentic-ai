@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.core.logging import configure_logging
-from app.routers import escalations, health, papers, query
+from app.routers import escalations, health, papers, query, uploads
 
 
 def create_app() -> FastAPI:
@@ -35,6 +35,7 @@ def create_app() -> FastAPI:
     app.include_router(papers.router)
     app.include_router(query.router)
     app.include_router(escalations.router)
+    app.include_router(uploads.router)
 
     return app
 
