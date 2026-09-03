@@ -6,6 +6,7 @@ import os
 import logging
 from datetime import date, timedelta
 from sqlalchemy import create_engine, text
+from sqlalchemy.engine import URL
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -23,7 +24,14 @@ DB_NAME = os.getenv("DB_NAME", "hospital_analytics_db")
 
 
 def get_connection_string(db_name):
-    return f"postgresql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{db_name}"
+    return URL.create(
+        "postgresql",
+        username=DB_USER,
+        password=DB_PASSWORD,
+        host=DB_HOST,
+        port=int(DB_PORT),
+        database=db_name,
+    )
 
 
 def setup_database():

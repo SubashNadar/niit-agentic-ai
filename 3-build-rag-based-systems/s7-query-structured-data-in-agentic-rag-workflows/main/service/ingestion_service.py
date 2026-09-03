@@ -6,6 +6,7 @@ from llama_index.core import SimpleDirectoryReader, Document, VectorStoreIndex, 
 from llama_index.core.node_parser import SentenceSplitter
 from llama_index.core.ingestion import IngestionPipeline
 from llama_index.vector_stores.postgres import PGVectorStore
+from sqlalchemy.engine import URL
 from typing import List, Optional
 import os
 from pathlib import Path
@@ -103,12 +104,25 @@ class DocumentIngestionPipeline:
         Returns:
             PGVectorStore instance
         """
-        return PGVectorStore.from_params(
+        connection_string = URL.create(
+            "postgresql+psycopg2",
+            username=self.db_user,
+            password=self.db_password,
             host=self.db_host,
             port=self.db_port,
             database=self.db_name,
-            user=self.db_user,
+        )
+        async_connection_string = URL.create(
+            "postgresql+asyncpg",
+            username=self.db_user,
             password=self.db_password,
+            host=self.db_host,
+            port=self.db_port,
+            database=self.db_name,
+        )
+        return PGVectorStore.from_params(
+            connection_string=connection_string,
+            async_connection_string=async_connection_string,
             table_name=self.table_name,
             embed_dim=1536,  # Azure OpenAI text-embedding-3-small dimension
         )
@@ -242,12 +256,25 @@ class DocumentIngestionPipeline:
             table = table_name or os.getenv("DB_TABLE_NAME", "policy_document_embeddings")
             
             # Initialize PostgreSQL vector store
-            vector_store = PGVectorStore.from_params(
+            connection_string = URL.create(
+                "postgresql+psycopg2",
+                username=user,
+                password=password,
                 host=host,
                 port=port,
                 database=database,
-                user=user,
+            )
+            async_connection_string = URL.create(
+                "postgresql+asyncpg",
+                username=user,
                 password=password,
+                host=host,
+                port=port,
+                database=database,
+            )
+            vector_store = PGVectorStore.from_params(
+                connection_string=connection_string,
+                async_connection_string=async_connection_string,
                 table_name=table,
                 embed_dim=1536,
             )
