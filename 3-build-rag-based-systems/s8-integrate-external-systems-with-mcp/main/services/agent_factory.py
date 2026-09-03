@@ -29,7 +29,7 @@ def create_llm():
         api_key=api_key,
         azure_endpoint=endpoint,
         api_version=api_version,
-        temperature=0
+        temperature=1
     )
 
 def create_agent(tools: List[BaseTool], verbose: bool = True) -> ReActAgent:
@@ -43,22 +43,7 @@ def create_agent(tools: List[BaseTool], verbose: bool = True) -> ReActAgent:
 
     Returns:
         ReActAgent: An initialized agent ready for use.
-    
-    TODO: Implement the following steps:
-    1. Create an LLM instance using the create_llm() function
-    2. Create and configure a ReActAgent with the provided tools and LLM
-    3. Return the configured agent
     """
-    # TODO: Step 1 - Create LLM instance
-    # Hint: Use the create_llm() function to get an LLM instance
-    # Store the result in a variable
-    
-    # TODO: Step 2 - Create ReActAgent
-    # Hint: Instantiate ReActAgent with the tools and llm parameters
-    # The tools parameter should be the tools argument passed to this function
-    # The llm parameter should be the LLM instance created in Step 1
-    
-    # TODO: Step 3 - Return the agent
-    # Hint: Return the ReActAgent instance created in Step 2
-    
-    raise NotImplementedError("This function is not yet implemented. Please complete the TODO steps above.")
+    llm = create_llm()
+    agent = ReActAgent(tools=tools, llm=llm, verbose=verbose)
+    return agent

@@ -63,36 +63,32 @@ async def analyze_review(request: ReviewRequest):
     
     Returns sentiment classification (POSITIVE/NEGATIVE/NEUTRAL/MIXED),
     confidence score, model used, and key aspects mentioned in the review.
-    
-    TODO: Implement the following steps:
-    1. Check if agent_service is initialized (raise HTTPException with status 503 if not)
-    2. Call agent_service.analyze_review_sentiment() with the request data
-    3. Check if the result indicates success
-    4. Handle error cases appropriately
-    5. Construct and return a SentimentResponse with the analysis result
     """
-    # TODO: Step 1 - Check if agent_service is initialized
-    # Hint: Use agent_service.is_initialized() method
-    # If not initialized, raise HTTPException with status_code=503
-    # Error message: "Service not ready. Please wait for initialization."
-    
-    # TODO: Step 2 - Call the agent service to analyze the review
-    # Hint: Use await agent_service.analyze_review_sentiment()
-    # Pass: review_text, product_id, and product_name from the request
-    # Store the result in a variable
-    
-    # TODO: Step 3 - Check if the analysis was successful
-    # Hint: Check result.get("success")
-    # If not successful, raise HTTPException with status_code=500
-    # Use result.get("error", "Analysis failed") as the detail message
-    
-    # TODO: Step 4 - Construct the response
-    # Hint: Create a SentimentResponse object with a SentimentAnalysisResult
-    # Extract all required fields (review_text, sentiment, confidence, model_used, product_id, product_name, aspects) from the result dictionary and map them to the response model
-    # Return the SentimentResponse
-    
-    # TODO: Step 5 - Handle exceptions
-    # Hint: Re-raise HTTPException 
-    # For other exceptions, raise HTTPException with status_code=500 and appropriate error message
-    
-    raise NotImplementedError("This endpoint is not yet implemented. Please complete the TODO steps above.")
+    if agent_service is None or not agent_service.is_initialized():
+        raise HTTPException(status_code=503, detail="Service not ready. Please wait for initialization.")
+
+    try:
+        result = await agent_service.analyze_review_sentiment(
+            review_text=request.review_text,
+            product_id=request.product_id,
+            product_name=request.product_name
+        )
+
+        if not result.get("success"):
+            raise HTTPException(status_code=500, detail=result.get("error", "Analysis failed"))
+
+        return SentimentResponse(
+            result=SentimentAnalysisResult(
+                review_text=request.review_text,
+                sentiment=result.get("sentiment"),
+                confidence=result.get("confidence"),
+                model_used=result.get("model_used"),
+                product_id=result.get("product_id"),
+                product_name=result.get("product_name"),
+                aspects=result.get("aspects")
+            )
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Analysis failed: {e}")
