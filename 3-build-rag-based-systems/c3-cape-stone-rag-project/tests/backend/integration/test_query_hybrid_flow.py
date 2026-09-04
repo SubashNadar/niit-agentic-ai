@@ -45,6 +45,22 @@ def test_sql_route_lists_flashattention_authors(client: TestClient) -> None:
     assert "Tri Dao" in body["answer"]
 
 
+def test_sql_route_counts_papers_citing_a_title(client: TestClient) -> None:
+    # Regression test: "how many papers cite <title>" must not be shadowed by the
+    # more general "how many papers" substring check, which would otherwise return
+    # the total corpus count (6) instead of the actual citing-paper count (5, from
+    # the seeded CITATIONS list: papers 1, 3, 4, 5, 6 all cite "Attention Is All You
+    # Need").
+    response = client.post(
+        "/api/v1/query", json={"query": "How many papers cite Attention Is All You Need?"}
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["route_used"] == "SQL"
+    assert "5 papers" in body["answer"]
+    assert "cite" in body["answer"]
+
+
 def test_rag_route_returns_well_formed_response(client: TestClient) -> None:
     response = client.post(
         "/api/v1/query", json={"query": "compare attention efficiency approaches across these papers"}

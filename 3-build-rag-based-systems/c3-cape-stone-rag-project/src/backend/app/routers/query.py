@@ -19,6 +19,7 @@ from app.dependencies import AiPermission, AppSettings, DbSession, SessionId
 from app.schemas.query import AnswerMode, QueryRequest, QueryResponse, RouteUsed, SourceOut
 from app.services.generation.synthesizer import build_citation_drafts, synthesize_full_answer
 from app.services.guardrails.pipeline import filter_relevant_chunks, run_post_generation_guardrails
+from app.services.integrations.notifications import notify_escalation
 from app.services.retrieval.embeddings import embed_text
 from app.services.retrieval.reranker import rerank_chunks
 from app.services.retrieval.sql_retriever import (
@@ -148,17 +149,17 @@ def query(
     )
 
     if pipeline_result.escalate:
-        db.add(
-            Escalation(
-                conversation=[{"role": "user", "content": payload.query}],
-                final_answer_attempt=answer,
-                retrieved_sources=[s.model_dump() for s in sources],
-                failed_guardrails=pipeline_result.failed_guardrails,
-                routing_trace={"route": decision.route, "confidence": decision.confidence},
-                suggested_reviewer_expertise=[],
-            )
+        escalation = Escalation(
+            conversation=[{"role": "user", "content": payload.query}],
+            final_answer_attempt=answer,
+            retrieved_sources=[s.model_dump() for s in sources],
+            failed_guardrails=pipeline_result.failed_guardrails,
+            routing_trace={"route": decision.route, "confidence": decision.confidence},
+            suggested_reviewer_expertise=[],
         )
+        db.add(escalation)
         db.commit()
+        notify_escalation(escalation, settings)
 
     return QueryResponse(
         answer=answer,

@@ -1,9 +1,12 @@
 import { parseSSE } from "./sse";
 import type {
+  Escalation,
+  EscalationStatus,
   PaperDetail,
   PaperFilters,
   PaperListResponse,
   QueryResponse,
+  ResolveEscalationInput,
   SSEEvent,
   UploadAccepted,
   ConversationMessage,
@@ -178,4 +181,49 @@ export async function deleteUpload(paperId: number, sessionId: string): Promise<
     headers: sessionHeaders(sessionId),
   });
   await assertOk(res);
+}
+
+/** GET /api/v1/escalations?status= — the human-handoff reviewer queue. */
+export async function getEscalations(
+  status: EscalationStatus = "pending",
+): Promise<Escalation[]> {
+  const res = await fetch(
+    `${API_BASE_URL}/api/v1/escalations?status=${status}`,
+  );
+  await assertOk(res);
+  return res.json() as Promise<Escalation[]>;
+}
+
+/** GET /api/v1/escalations/{id} */
+export async function getEscalation(escalationId: string): Promise<Escalation> {
+  const res = await fetch(`${API_BASE_URL}/api/v1/escalations/${escalationId}`);
+  await assertOk(res);
+  return res.json() as Promise<Escalation>;
+}
+
+/** POST /api/v1/escalations/{id}/claim */
+export async function claimEscalation(escalationId: string): Promise<Escalation> {
+  const res = await fetch(
+    `${API_BASE_URL}/api/v1/escalations/${escalationId}/claim`,
+    { method: "POST" },
+  );
+  await assertOk(res);
+  return res.json() as Promise<Escalation>;
+}
+
+/** POST /api/v1/escalations/{id}/resolve */
+export async function resolveEscalation(
+  escalationId: string,
+  payload: ResolveEscalationInput = {},
+): Promise<Escalation> {
+  const res = await fetch(
+    `${API_BASE_URL}/api/v1/escalations/${escalationId}/resolve`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+  );
+  await assertOk(res);
+  return res.json() as Promise<Escalation>;
 }

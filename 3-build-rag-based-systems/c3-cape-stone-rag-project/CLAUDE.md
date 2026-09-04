@@ -49,12 +49,24 @@ Everything in `src/backend/app/services/{routing,retrieval,guardrails,streaming}
 and runs correctly with **zero API keys** (routing/generation/embeddings fall back to
 documented offline behavior when Azure OpenAI (`AZURE_OPENAI_API_KEY`/
 `AZURE_OPENAI_ENDPOINT`) is unset — see `app/config.py`). `app/services/ingestion/*`
-(GROBID/PyMuPDF/chunking) and
-`app/services/integrations/mcp_client.py` are real modules with real signatures that raise
+(upload pipeline, PyMuPDF/pdfplumber fallback, chunking, and now GROBID) is wired into the
+uploads router and genuinely parses/chunks/embeds a user-uploaded PDF end to end. GROBID
+(`grobid_client.py`) is the primary parser when `GROBID_URL` is configured (docker-compose's
+`ingestion` profile), with an automatic fallback to PyMuPDF/pdfplumber on any GROBID
+failure — same dual-path shape as the reranker/citation-grounding below. Unwired equation
+extraction (Nougat) remains Phase 2, documented in `grobid_client.py`.
+`app/services/integrations/mcp_client.py` is a real module with a real signature that raises
 `NotImplementedError` pointing at the relevant STRATEGY.md section — not wired into any
-route yet. Cross-encoder rerank, real NLI citation-grounding (MVP uses fuzzy/substring
-overlap), ragas/langfuse eval, and Celery/RQ workers are not built. Full table in
-`specs/001-researchhub-mvp/plan.md`.
+route yet. Retrieval reranking (`app/services/retrieval/reranker.py`) and citation-grounding
+(`app/services/guardrails/citation_grounding.py`) are both real, dual-path implementations:
+model-backed (Cohere rerank / Azure OpenAI LLM-judge entailment) when the relevant API keys
+are configured, deterministic offline scorer/token-overlap otherwise — never a hard
+dependency on either provider. A dedicated cross-encoder reranker model and a standalone
+NLI entailment model remain optional future swaps, not missing pipeline stages. A custom,
+dependency-light evaluation harness (`app/eval/`, run via `scripts/run_eval.py` or as
+regression tests) scores routing accuracy, retrieval accuracy, SQL-answer correctness, and
+guardrail effectiveness against the seeded corpus — real ragas/langfuse dashboards and
+Celery/RQ workers are not built. Full table in `specs/001-researchhub-mvp/plan.md`.
 
 `guardrails-ai` was dropped from backend deps (its transitive install didn't complete in
 this environment); `schema_guardrail.py` enforces the response schema with plain Pydantic

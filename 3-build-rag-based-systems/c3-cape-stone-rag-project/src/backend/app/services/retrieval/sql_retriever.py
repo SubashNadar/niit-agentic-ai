@@ -124,6 +124,22 @@ def resolve_sql_answer(
     """
     q = query.strip().lower()
 
+    # "how many papers cite <title>" — checked before the more general "how many
+    # papers" substring match below, which would otherwise shadow this branch: that
+    # check is an unanchored substring test, and "how many papers cite X" contains
+    # "how many papers" too, so it must lose to this more specific pattern.
+    m = re.search(r"how many papers cite\s+(.+)", q)
+    if m:
+        paper = _find_paper_by_fuzzy_title(db, m.group(1), owner_session_id)
+        if paper is None:
+            return "No paper in the corpus matches that title.", []
+        count = db.execute(
+            select(func.count())
+            .select_from(Citation)
+            .where(Citation.cited_paper_id == paper.paper_id)
+        ).scalar_one()
+        return f"{count} papers in the corpus cite '{paper.title}'.", [paper]
+
     # "how many papers [were published in|in] <year>?"
     if "how many papers" in q:
         stmt = _session_scope_papers(
@@ -172,19 +188,6 @@ def resolve_sql_answer(
         if paper is None:
             return "No paper in the corpus matches that title.", []
         return f"'{paper.title}' has {paper.citation_count} citations.", [paper]
-
-    # "how many papers cite <title>"
-    m = re.search(r"how many papers cite\s+(.+)", q)
-    if m:
-        paper = _find_paper_by_fuzzy_title(db, m.group(1), owner_session_id)
-        if paper is None:
-            return "No paper in the corpus matches that title.", []
-        count = db.execute(
-            select(func.count())
-            .select_from(Citation)
-            .where(Citation.cited_paper_id == paper.paper_id)
-        ).scalar_one()
-        return f"{count} papers in the corpus cite '{paper.title}'.", [paper]
 
     # "list papers by <author>" / "papers by <author>"
     m = re.search(r"papers? by\s+(.+)", q)

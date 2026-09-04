@@ -21,6 +21,7 @@ from app.services.generation.llm_client import generate_tokens
 from app.services.generation.synthesizer import build_citation_drafts
 from app.services.generation.token_estimate import estimate_tokens
 from app.services.guardrails.pipeline import filter_relevant_chunks, run_post_generation_guardrails
+from app.services.integrations.notifications import notify_escalation
 from app.services.retrieval.embeddings import embed_text
 from app.services.retrieval.reranker import rerank_chunks
 from app.services.retrieval.sql_retriever import (
@@ -66,6 +67,7 @@ def _ready_session_upload_ids(db: Session, owner_session_id: str | None) -> list
 
 def _create_escalation(
     db: Session,
+    settings: Settings,
     query: str,
     answer: str,
     sources: list[SourceItem],
@@ -83,6 +85,7 @@ def _create_escalation(
     )
     db.add(escalation)
     db.commit()
+    notify_escalation(escalation, settings)
 
 
 def build_contextual_query(query: str, conversation: list[ConversationMessage]) -> str:
@@ -253,6 +256,7 @@ def stream_query(
     if pipeline_result.escalate:
         _create_escalation(
             db,
+            settings,
             query,
             answer,
             sources,

@@ -8,6 +8,7 @@ const LOGIN_PATHS = new Set(["/", "/login"]);
 const NAV_LINKS = [
   { href: "/ask", label: "Ask" },
   { href: "/papers", label: "Papers" },
+  { href: "/escalations", label: "Review" },
 ];
 
 export function AppHeader() {

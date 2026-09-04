@@ -3,17 +3,29 @@ persist -> flip `Paper.upload_status`.
 
 Execution is selected by `app/services/ingestion/queue.py`: FastAPI BackgroundTasks for
 the local MVP path, inline for deterministic checks, and later a durable queue backend.
+
+Per STRATEGY.md §1's parser pipeline order: GROBID (`grobid_client.py`) is tried first
+when `settings.has_grobid`, producing real section-tagged `TEXT`/`ABSTRACT` chunks plus
+title/authors/venue/year metadata; any GROBID failure (unconfigured, unreachable, or a
+document it can't usefully parse) falls back to the existing flat PyMuPDF/pdfplumber
+path unconditionally — this mirrors `reranker.rerank_chunks`'s model-then-offline-fallback
+shape. Table extraction (pdfplumber) always runs independently of which text path was
+used, since GROBID doesn't extract table data either way.
 """
 
 import logging
 import os
+import xml.etree.ElementTree as ET
 
+import httpx
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.db.base import SessionLocal
-from app.db.models.paper import Paper, UploadStatus
-from app.services.ingestion.chunking import chunk_document
+from app.db.models.paper import Author, Paper, PaperAuthor, UploadStatus
+from app.services.ingestion.chunking import chunk_document, chunk_grobid_document, chunk_tables
+from app.services.ingestion.grobid_client import parse_pdf_via_grobid
 from app.services.ingestion.pdf_fallback import extract_tables, extract_text_and_images
 from app.services.retrieval.embeddings import embed_text
 
@@ -34,17 +46,29 @@ def process_upload(paper_id: int, pdf_path: str, settings: Settings) -> None:
         if paper is None:
             logger.warning("process_upload: paper %s no longer exists, skipping", paper_id)
             return
-        try:
-            parsed = extract_text_and_images(pdf_path)
-        except Exception:  # noqa: BLE001 - fitz raising means an unreadable/corrupt file
-            logger.info("Upload %s: unreadable PDF", paper_id, exc_info=True)
-            _fail(db, paper, "This file couldn't be opened as a PDF.")
-            return
 
-        pages = parsed["pages"]
-        if not any(p["text"] for p in pages):
-            _fail(db, paper, "No extractable text layer found (scanned image PDF).")
-            return
+        grobid_document = _parse_via_grobid(paper_id, pdf_path, settings)
+        chunks = chunk_grobid_document(grobid_document) if grobid_document else []
+
+        if chunks:
+            _apply_grobid_metadata(db, paper, grobid_document)
+        else:
+            try:
+                parsed = extract_text_and_images(pdf_path)
+            except Exception:  # noqa: BLE001 - fitz raising means an unreadable/corrupt file
+                logger.info("Upload %s: unreadable PDF", paper_id, exc_info=True)
+                _fail(db, paper, "This file couldn't be opened as a PDF.")
+                return
+
+            pages = parsed["pages"]
+            if not any(p["text"] for p in pages):
+                _fail(db, paper, "No extractable text layer found (scanned image PDF).")
+                return
+
+            chunks = chunk_document(pages, tables=[])
+            first_page_text = pages[0]["text"].strip()
+            if first_page_text:
+                paper.title = first_page_text.splitlines()[0][:500]
 
         try:
             tables = extract_tables(pdf_path)
@@ -55,15 +79,11 @@ def process_upload(paper_id: int, pdf_path: str, settings: Settings) -> None:
                 exc_info=True,
             )
             tables = []
+        chunks.extend(chunk_tables(tables))
 
-        chunks = chunk_document(pages, tables)
         if not chunks:
             _fail(db, paper, "No readable content found in this PDF.")
             return
-
-        first_page_text = pages[0]["text"].strip()
-        if first_page_text:
-            paper.title = first_page_text.splitlines()[0][:500]
 
         for chunk in chunks:
             chunk.paper_id = paper.paper_id
@@ -81,6 +101,61 @@ def process_upload(paper_id: int, pdf_path: str, settings: Settings) -> None:
     finally:
         db.close()
         _cleanup(pdf_path)
+
+
+def _parse_via_grobid(paper_id: int, pdf_path: str, settings: Settings) -> dict | None:
+    """Returns the parsed GROBID document, or `None` when GROBID is unconfigured or the
+    call failed for any reason a self-hosted parser can fail for (unreachable, timeout,
+    malformed TEI, no usable content) — never raises, since a GROBID problem must always
+    degrade to the PyMuPDF/pdfplumber fallback rather than fail the whole upload.
+    """
+    if not settings.has_grobid:
+        return None
+    try:
+        return parse_pdf_via_grobid(pdf_path, settings)
+    except (httpx.HTTPError, ET.ParseError, ValueError):
+        logger.info(
+            "Upload %s: GROBID parsing failed, falling back to PyMuPDF/pdfplumber",
+            paper_id,
+            exc_info=True,
+        )
+        return None
+
+
+def _apply_grobid_metadata(db: Session, paper: Paper, document: dict) -> None:
+    """Best-effort only: a problem populating title/authors/venue/year from GROBID's
+    output must never fail an upload whose content chunks already parsed successfully.
+    """
+    try:
+        if document.get("title"):
+            paper.title = document["title"][:500]
+        if document.get("abstract"):
+            paper.abstract = document["abstract"]
+        if document.get("venue"):
+            paper.publication_venue = document["venue"][:200]
+        if document.get("year"):
+            paper.publication_year = document["year"]
+
+        for position, author_info in enumerate(document.get("authors", []), start=1):
+            name = author_info.get("name")
+            if not name:
+                continue
+            author = db.query(Author).filter(func.lower(Author.name) == name.lower()).first()
+            if author is None:
+                author = Author(name=name, affiliation=author_info.get("affiliation"))
+                db.add(author)
+                db.flush()
+            db.add(
+                PaperAuthor(
+                    paper_id=paper.paper_id, author_id=author.author_id, author_position=position
+                )
+            )
+    except Exception:  # noqa: BLE001 - metadata is a bonus, not the point of the upload
+        logger.info(
+            "Upload %s: failed to apply GROBID metadata, keeping parsed content anyway",
+            paper.paper_id,
+            exc_info=True,
+        )
 
 
 def _cleanup(pdf_path: str) -> None:

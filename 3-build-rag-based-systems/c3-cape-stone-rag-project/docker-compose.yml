@@ -15,9 +15,11 @@ services:
       timeout: 5s
       retries: 10
 
-  # GROBID is a Phase-2 ingestion dependency (see STRATEGY.md §1) — not called by any MVP
-  # code path. Gated behind a profile so `docker compose up` never pulls its large image
-  # by default; opt in explicitly with `docker compose --profile ingestion up`.
+  # GROBID (see STRATEGY.md §1) is the primary structural PDF parser for uploads when
+  # wired in via GROBID_URL below. Gated behind a profile so `docker compose up` never
+  # pulls its large image by default; opt in explicitly with
+  # `docker compose --profile ingestion up` and set GROBID_URL=http://grobid:8070 in
+  # your environment/.env for the backend service to actually call it.
   grobid:
     image: lfoppiano/grobid:0.8.0
     profiles: ["ingestion"]
@@ -39,6 +41,7 @@ services:
       AZURE_OPENAI_EMBEDDING_DEPLOYMENT: ${AZURE_OPENAI_EMBEDDING_DEPLOYMENT:-text-embedding-3-small}
       AZURE_OPENAI_CHAT_DEPLOYMENT: ${AZURE_OPENAI_CHAT_DEPLOYMENT:-gpt-4o-mini}
       MCP_SERVER_URL: ${MCP_SERVER_URL:-}
+      GROBID_URL: ${GROBID_URL:-}
     ports:
       - "8000:8000"
     # Local-dev convenience only: runs migrations then serves. Render instead runs

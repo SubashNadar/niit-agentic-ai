@@ -38,3 +38,7 @@ class Escalation(Base):
     suggested_reviewer_expertise: Mapped[list] = mapped_column(JSONB, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Reviewer's corrected/approved answer and rationale, captured on resolution
+    # (STRATEGY.md §7: "the corrected answer is stored back as a verified QA pair").
+    resolution_answer: Mapped[str | None] = mapped_column(Text)
+    resolution_notes: Mapped[str | None] = mapped_column(Text)

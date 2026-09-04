@@ -25,11 +25,27 @@ class Settings(BaseSettings):
     azure_openai_embedding_deployment: str = "text-embedding-3-small"
     azure_openai_chat_deployment: str = "gpt-4o-mini"
     mcp_server_url: str | None = None
+
+    # Escalation notification (STRATEGY.md §7) — optional, like every other external
+    # integration in this file. Unset means escalations are still created and queued,
+    # just silently (no reviewer gets pinged); set it to a Slack Incoming Webhook URL
+    # to have app/services/integrations/notifications.py post there instead.
+    slack_escalation_webhook_url: str | None = None
+    notification_timeout_seconds: float = 3.0
     reranker_provider: str | None = None
     reranker_api_key: str | None = None
     reranker_model: str = "rerank-v3.5"
     reranker_timeout_seconds: float = 3.0
     upload_processing_backend: str = "background"
+
+    # GROBID structural PDF parsing (STRATEGY.md §1) — optional/offline-safe like every
+    # other integration here. Unset means upload_pipeline.py never calls out to GROBID
+    # at all and uses its existing PyMuPDF/pdfplumber path unconditionally; set it to a
+    # running GROBID instance's base URL (e.g. http://localhost:8070, or
+    # http://grobid:8070 inside docker-compose's `ingestion` profile) to make GROBID the
+    # primary parser, with the same PyMuPDF/pdfplumber path as its fallback on failure.
+    grobid_url: str | None = None
+    grobid_timeout_seconds: float = 60.0
 
     # Auth0 — specs/003-auth0-access-tier. Optional, like the Azure OpenAI settings
     # above: unset means the AI-access gate stays dormant and every request uses the
@@ -60,6 +76,14 @@ class Settings(BaseSettings):
     @property
     def has_model_reranker(self) -> bool:
         return bool(self.reranker_provider and self.reranker_api_key)
+
+    @property
+    def has_slack_notifications(self) -> bool:
+        return bool(self.slack_escalation_webhook_url)
+
+    @property
+    def has_grobid(self) -> bool:
+        return bool(self.grobid_url)
 
 
 @lru_cache

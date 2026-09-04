@@ -115,3 +115,27 @@ export interface UploadListItemDTO {
 export interface UploadListResponse {
   items: UploadListItemDTO[];
 }
+
+/** Mirrors src/backend/app/routers/escalations.py's EscalationOut exactly —
+ * the human-handoff reviewer queue, STRATEGY.md §7. */
+export type EscalationStatus = "pending" | "in_review" | "resolved";
+
+export interface Escalation {
+  escalation_id: string;
+  status: EscalationStatus;
+  conversation: ConversationMessage[];
+  final_answer_attempt: string | null;
+  retrieved_sources: Source[];
+  failed_guardrails: string[];
+  routing_trace: { route?: Route; confidence?: number };
+  suggested_reviewer_expertise: string[];
+  resolution_answer: string | null;
+  resolution_notes: string | null;
+  created_at: string;
+  resolved_at: string | null;
+}
+
+export interface ResolveEscalationInput {
+  resolution_answer?: string;
+  resolution_notes?: string;
+}
