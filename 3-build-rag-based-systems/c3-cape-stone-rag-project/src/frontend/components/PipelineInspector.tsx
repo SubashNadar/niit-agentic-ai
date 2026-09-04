@@ -59,8 +59,8 @@ export function PipelineInspector({
           <p className="text-ink-faint">—</p>
         ) : (
           <ul className="flex flex-col gap-1.5">
-            {sources.map((s) => (
-              <li key={s.paper_id} className="border-b border-border py-1 last:border-0">
+            {sources.map((s, i) => (
+              <li key={`${s.paper_id}-${i}`} className="border-b border-border py-1 last:border-0">
                 <p className="truncate text-ink">{s.title}</p>
                 <p className="font-mono text-[10.5px] text-ink-faint">
                   score {s.score.toFixed(2)}

@@ -37,9 +37,6 @@ export function AuthStatus() {
 
   return (
     <div className="flex items-center gap-3 text-xs">
-      <span className="hidden text-ink-faint sm:inline">
-        Log in for AI-powered answers
-      </span>
       <button
         type="button"
         onClick={() => loginWithRedirect()}

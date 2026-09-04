@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { AuthGate } from "@/components/AuthGate";
 import { ApiError, getPaper } from "@/lib/api";
 import type { PaperDetail } from "@/lib/types";
 
@@ -52,7 +53,8 @@ export default function PaperDetailPage() {
   const error = invalidId ? "Invalid paper id." : fetchError;
 
   return (
-    <div className="flex flex-col gap-6">
+    <AuthGate>
+      <div className="flex flex-col gap-6">
       <Link
         href="/papers"
         className="w-fit text-sm font-medium text-accent hover:opacity-80"
@@ -172,6 +174,7 @@ export default function PaperDetailPage() {
           </div>
         </article>
       )}
-    </div>
+      </div>
+    </AuthGate>
   );
 }

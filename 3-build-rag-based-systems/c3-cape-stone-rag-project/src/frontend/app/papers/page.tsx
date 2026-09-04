@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { AuthGate } from "@/components/AuthGate";
 import { ApiError, getPapers } from "@/lib/api";
 import type { Paper, PaperFilters } from "@/lib/types";
 
@@ -73,7 +74,8 @@ export default function PapersPage() {
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
-    <div className="flex flex-col gap-6">
+    <AuthGate>
+      <div className="flex flex-col gap-6">
       <div>
         <h1 className="font-[family-name:var(--font-display)] text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
           Browse papers
@@ -233,6 +235,7 @@ export default function PapersPage() {
           </div>
         </>
       )}
-    </div>
+      </div>
+    </AuthGate>
   );
 }

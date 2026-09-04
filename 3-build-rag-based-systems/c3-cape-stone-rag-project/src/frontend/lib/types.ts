@@ -20,6 +20,11 @@ export interface Citation {
   status: CitationStatus;
 }
 
+export interface ConversationMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
 /** Discriminated union of every SSE event the query stream can emit, in order. */
 export type SSEEvent =
   | { event: "routing_decision"; data: { route: Route; confidence: number } }

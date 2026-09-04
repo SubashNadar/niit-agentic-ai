@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Auth0Provider } from "@auth0/auth0-react";
+import { useRouter } from "next/navigation";
 
 /**
  * specs/003-auth0-access-tier: client-side-only SPA config (PKCE flow), no client
@@ -14,9 +15,11 @@ import { Auth0Provider } from "@auth0/auth0-react";
  * fallback), matching the same optional-by-default pattern as Azure OpenAI.
  */
 export function Auth0ProviderWithConfig({ children }: { children: ReactNode }) {
+  const router = useRouter();
   const domain = process.env.NEXT_PUBLIC_AUTH0_DOMAIN;
   const clientId = process.env.NEXT_PUBLIC_AUTH0_CLIENT_ID;
   const audience = process.env.NEXT_PUBLIC_AUTH0_AUDIENCE;
+  const redirectUri = process.env.NEXT_PUBLIC_AUTH0_REDIRECT_URI;
 
   if (!domain || !clientId) {
     return <>{children}</>;
@@ -28,8 +31,12 @@ export function Auth0ProviderWithConfig({ children }: { children: ReactNode }) {
       clientId={clientId}
       authorizationParams={{
         redirect_uri:
-          typeof window !== "undefined" ? window.location.origin : undefined,
+          redirectUri ??
+          (typeof window !== "undefined" ? window.location.origin : undefined),
         audience,
+      }}
+      onRedirectCallback={(appState) => {
+        router.push(appState?.returnTo ?? "/ask");
       }}
     >
       {children}

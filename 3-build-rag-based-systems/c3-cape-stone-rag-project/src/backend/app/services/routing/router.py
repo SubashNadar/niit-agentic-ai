@@ -12,12 +12,24 @@ from app.services.routing import classifier as classifier_module
 from app.services.routing.heuristics import RoutingDecision, match_sql_heuristic
 
 
-def route_query(query: str, settings: Settings) -> RoutingDecision:
+def route_query(
+    query: str, settings: Settings, *, allow_low_confidence_rag: bool = False
+) -> RoutingDecision:
     decision = match_sql_heuristic(query)
     if decision is None:
         decision = classifier_module.classify(query, settings)
 
     if decision.confidence < settings.routing_confidence_gate and decision.route != "CLARIFY":
+        if allow_low_confidence_rag and decision.route == "RAG":
+            return RoutingDecision(
+                route="RAG",
+                confidence=settings.routing_confidence_gate,
+                entities=decision.entities,
+                reasoning=(
+                    f"{decision.reasoning}; low-confidence RAG allowed because the "
+                    "request has session-upload context."
+                ),
+            )
         return RoutingDecision(
             route="CLARIFY",
             confidence=decision.confidence,

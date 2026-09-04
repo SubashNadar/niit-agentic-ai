@@ -12,6 +12,7 @@ import {
   type UploadItem,
 } from "@/lib/chat-session";
 import type { TraceEntry } from "./PipelineTraceFeed";
+import type { ConversationMessage } from "@/lib/types";
 import { ChatThread } from "./ChatThread";
 import { SessionRail } from "./SessionRail";
 import { ContextRing } from "./ContextRing";
@@ -28,6 +29,7 @@ const WARN_AT_PERCENT = 65;
 
 const EXAMPLE_QUERY =
   "Compare attention-efficiency approaches across these papers since 2019.";
+const MAX_HISTORY_MESSAGES = 8;
 
 let exchangeCounter = 0;
 let sessionCounter = 0;
@@ -99,6 +101,16 @@ export function ChatWorkspace() {
     }
   }
 
+  function recentConversation(): ConversationMessage[] {
+    return exchanges
+      .filter((ex) => ex.status === "done" && ex.answer.trim().length > 0)
+      .slice(-MAX_HISTORY_MESSAGES / 2)
+      .flatMap((ex) => [
+        { role: "user" as const, content: ex.query },
+        { role: "assistant" as const, content: ex.answer },
+      ]);
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = query.trim();
@@ -128,12 +140,14 @@ export function ChatWorkspace() {
 
     try {
       const accessToken = await getAccessToken();
+      const conversation = recentConversation();
       for await (const event of postQueryStream(
         trimmed,
         undefined,
         controller.signal,
         accessToken,
         sessionId,
+        conversation,
       )) {
         updateExchange((ex) => ({ ...ex, events: [...ex.events, event] }));
 

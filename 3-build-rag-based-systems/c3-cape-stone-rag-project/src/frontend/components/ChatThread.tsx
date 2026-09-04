@@ -76,8 +76,8 @@ function ExchangeBubbles({ exchange }: { exchange: Exchange }) {
 
             {exchange.sources.length > 0 && (
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                {exchange.sources.map((s) => (
-                  <SourceCard key={s.paper_id} source={s} />
+                {exchange.sources.map((s, i) => (
+                  <SourceCard key={`${s.paper_id}-${i}`} source={s} />
                 ))}
               </div>
             )}

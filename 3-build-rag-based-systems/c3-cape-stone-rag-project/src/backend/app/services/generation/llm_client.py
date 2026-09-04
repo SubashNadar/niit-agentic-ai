@@ -8,6 +8,7 @@ produce a well-formed response. The stub is deterministic and openly says it's a
 never presented as a real model output.
 """
 
+import re
 from collections.abc import Iterator
 
 from app.config import Settings
@@ -18,13 +19,48 @@ claims. Every factual sentence must be traceable to one of the provided chunks. 
 concise and precise about numbers."""
 
 
+_STOPWORDS = {
+    "a",
+    "an",
+    "and",
+    "has",
+    "have",
+    "is",
+    "method",
+    "the",
+    "to",
+    "usage",
+    "what",
+    "which",
+    "with",
+}
+
+
+def _best_stub_context(query: str, context_chunks: list[str]) -> str:
+    query_terms = {
+        token
+        for token in re.findall(r"[a-z0-9]+", query.lower())
+        if token not in _STOPWORDS and len(token) > 2
+    }
+    if not query_terms:
+        return context_chunks[0]
+
+    def score(chunk: str) -> int:
+        chunk_lower = chunk.lower()
+        overlap = sum(chunk_lower.count(term) for term in query_terms)
+        table_bonus = 20 if "\t" in chunk else 0
+        return overlap + table_bonus
+
+    return max(context_chunks, key=score)
+
+
 def _stub_tokens(query: str, context_chunks: list[str]) -> Iterator[str]:
     """Deterministic offline fallback: a short templated synthesis of the retrieved
     chunk text, chunked into a handful of "tokens" to still exercise the SSE `token`
     event stream. Prefixed so it is unmistakably not a real generation.
     """
     if context_chunks:
-        snippet = context_chunks[0][:280].rstrip()
+        snippet = _best_stub_context(query, context_chunks)[:280].rstrip()
         body = (
             f"[offline stub — Azure OpenAI not configured] Based on the retrieved "
             f"context: {snippet}..."

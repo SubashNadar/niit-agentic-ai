@@ -14,7 +14,7 @@ from sqlalchemy import select
 
 from app.config import scoped_settings
 from app.db.models.escalation import Escalation
-from app.db.models.paper import Paper
+from app.db.models.paper import Paper, UploadStatus
 from app.dependencies import AiPermission, AppSettings, DbSession, SessionId
 from app.schemas.query import AnswerMode, QueryRequest, QueryResponse, RouteUsed, SourceOut
 from app.services.generation.synthesizer import build_citation_drafts, synthesize_full_answer
@@ -27,7 +27,7 @@ from app.services.retrieval.sql_retriever import (
 )
 from app.services.retrieval.vector_retriever import reciprocal_rank_fusion, vector_search_chunks
 from app.services.routing.router import route_query
-from app.services.streaming.stream_query import stream_query
+from app.services.streaming.stream_query import build_contextual_query, stream_query
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +42,19 @@ def _paper_titles(db, paper_ids: list[int]) -> dict[int, str]:
     return {row[0]: row[1] for row in rows}
 
 
+def _ready_session_upload_ids(db, session_id: str | None) -> list[int]:
+    if not session_id:
+        return []
+    return list(
+        db.execute(
+            select(Paper.paper_id).where(
+                Paper.owner_session_id == session_id,
+                Paper.upload_status == UploadStatus.ready,
+            )
+        ).scalars()
+    )
+
+
 @router.post("", response_model=QueryResponse)
 def query(
     payload: QueryRequest,
@@ -53,7 +66,13 @@ def query(
     eff_settings = scoped_settings(settings, ai_permission)
     answer_mode = AnswerMode.full_ai if eff_settings.has_azure_openai else AnswerMode.fallback
 
-    decision = route_query(payload.query, eff_settings)
+    contextual_query = build_contextual_query(payload.query, payload.conversation)
+    ready_upload_ids = _ready_session_upload_ids(db, session_id)
+    decision = route_query(
+        contextual_query,
+        eff_settings,
+        allow_low_confidence_rag=bool(ready_upload_ids),
+    )
 
     if decision.route == "CLARIFY":
         return QueryResponse(
@@ -71,7 +90,7 @@ def query(
 
     if decision.route == "SQL":
         answer, source_papers = resolve_sql_answer(
-            db, payload.query, decision.entities.years, session_id
+            db, contextual_query, decision.entities.years, session_id
         )
         return QueryResponse(
             answer=answer,
@@ -93,13 +112,15 @@ def query(
             decision.entities.topics,
             session_id,
         )
+    elif decision.route == "RAG" and "session-upload context" in decision.reasoning:
+        paper_ids = ready_upload_ids
 
-    query_embedding = embed_text(payload.query, eff_settings)
+    query_embedding = embed_text(contextual_query, eff_settings)
     dense_results = vector_search_chunks(
         db, query_embedding, session_id, paper_ids=paper_ids, limit=30
     )
     sparse_results = keyword_search_chunks(
-        db, payload.query, session_id, paper_ids=paper_ids, limit=30
+        db, contextual_query, session_id, paper_ids=paper_ids, limit=30
     )
     fused = reciprocal_rank_fusion(dense_results, sparse_results, top_n=8)
     filtered_chunks, _relevance_result = filter_relevant_chunks(
@@ -117,7 +138,7 @@ def query(
         for c in filtered_chunks
     ]
 
-    answer = synthesize_full_answer(payload.query, filtered_chunks, eff_settings)
+    answer = synthesize_full_answer(contextual_query, filtered_chunks, eff_settings)
     citation_drafts = build_citation_drafts(filtered_chunks)
     retrieved_paper_ids = {c.paper_id for c in filtered_chunks}
     verified_citations, pipeline_result = run_post_generation_guardrails(
@@ -157,7 +178,14 @@ async def query_stream(
     session_id: SessionId = None,
 ):
     async def event_source():
-        for sse_line in stream_query(db, payload.query, settings, ai_permission, session_id):
+        for sse_line in stream_query(
+            db,
+            payload.query,
+            settings,
+            ai_permission,
+            session_id,
+            payload.conversation,
+        ):
             if await request.is_disconnected():
                 logger.info("Client disconnected mid-stream; aborting generation.")
                 break

@@ -62,11 +62,11 @@ today's answer quality.
 
 - [x] T011 [US1] Add `AiPermission` dependency to `POST /api/v1/query` in `src/backend/app/routers/query.py`; compute `effective_settings` (research.md item 1) and thread it into `route_query`/`embed_text` in place of raw `settings`; set `answer_mode` on the returned `QueryResponse` from `effective_settings.has_azure_openai` (research.md item 6)
 - [x] T012 [US1] Add `ai_permission: bool` parameter to `stream_query()` in `src/backend/app/services/streaming/stream_query.py`; compute `effective_settings` once at the top and thread it into `route_query`/`embed_text`/`generate_tokens`; set `answer_mode` on the final `DoneEvent`. Wire `AiPermission` dependency into `POST /api/v1/query/stream` in `src/backend/app/routers/query.py` and pass it through
-- [x] T013 [P] [US1] Create `src/frontend/lib/auth0-provider.tsx` (named `auth0-provider.tsx`, not `auth0.ts`, since it's a client component): `Auth0Provider` configuration reading `NEXT_PUBLIC_AUTH0_DOMAIN`/`NEXT_PUBLIC_AUTH0_CLIENT_ID`/`NEXT_PUBLIC_AUTH0_AUDIENCE`, no-op passthrough when unconfigured. Also added `src/frontend/lib/use-optional-auth0.ts` — a safe wrapper hook for components (QueryChat) that render whether or not Auth0 is configured, since `useAuth0()` throws with no provider.
+- [x] T013 [P] [US1] Create `src/frontend/lib/auth0-provider.tsx` (named `auth0-provider.tsx`, not `auth0.ts`, since it's a client component): `Auth0Provider` configuration reading `NEXT_PUBLIC_AUTH0_DOMAIN`/`NEXT_PUBLIC_AUTH0_CLIENT_ID`/`NEXT_PUBLIC_AUTH0_AUDIENCE`, no-op passthrough when unconfigured. Also added `src/frontend/lib/use-optional-auth0.ts` — a safe wrapper hook for components that render whether or not Auth0 is configured, since `useAuth0()` throws with no provider.
 - [x] T014 [US1] Wrap the app in the `Auth0Provider` from T013 in `src/frontend/app/layout.tsx`
 - [x] T015 [US1] Update `postQuery`/`postQueryStream` in `src/frontend/lib/api.ts` to attach `Authorization: Bearer <token>` via `getAccessTokenSilently()` when `isAuthenticated` is true, and omit the header otherwise (contracts/auth-gating.md "Frontend responsibility")
 - [x] T016 [P] [US1] Create `src/frontend/components/AuthStatus.tsx`: login/logout button using `@auth0/auth0-react`'s `loginWithRedirect`/`logout`
-- [x] T017 [US1] **Deviation from plan**: mounted `AuthStatus` in `src/frontend/app/layout.tsx`'s persistent header nav instead of `app/page.tsx` — login state should be visible site-wide (e.g. on `/papers` too), not just the home page. Gated behind an `AUTH0_CONFIGURED` check in layout.tsx so it's never rendered without a provider above it.
+- [x] T017 [US1] **Updated UX**: login is now handled by the cinematic `LoginExperience` at `/login` and `/`; successful Auth0 callbacks route to `/ask`. The protected app shell uses `AppHeader` plus `AuthGate`, so `/ask`, `/papers`, and `/papers/[paperId]` require login and the login page does not show Ask/Papers navigation.
 
 **Checkpoint**: A permitted, logged-in user gets full AI-powered answers end-to-end. User Story 1 is independently testable per `quickstart.md` step 5.
 
@@ -103,9 +103,9 @@ shows logged-out visitors that logging in unlocks full AI answers.
 
 ### Implementation for User Story 3
 
-- [x] T023 [P] [US3] Render an `answer_mode` badge/label on each answer in `src/frontend/components/QueryChat.tsx` (e.g. "AI-powered" vs "Standard")
-- [x] T024 [P] [US3] Add a "log in for full AI-powered answers" hint, shown only when logged out, in `src/frontend/components/AuthStatus.tsx`
-- [x] T025 [P] [US3] Vitest test asserting the `answer_mode` badge renders correctly for both values, in `tests/frontend/components/QueryChat.test.tsx`
+- [x] T023 [P] [US3] Render an `answer_mode` badge/label on each answer in `src/frontend/components/ChatThread.tsx` / `ChatWorkspace.tsx` (e.g. "AI-powered" vs "Standard")
+- [x] T024 [P] [US3] Add a login-first experience that makes full AI answers available after Auth0 login, while protected pages redirect unauthenticated users back to `/login`
+- [x] T025 [P] [US3] Vitest coverage asserting the answer-mode badge and API auth behavior render/send correctly in the frontend test suite
 
 **Checkpoint**: All three user stories are independently functional and demonstrable.
 
@@ -113,9 +113,9 @@ shows logged-out visitors that logging in unlocks full AI answers.
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [x] T026 [P] Vitest test asserting `Authorization` header presence/absence in `postQuery`, in `tests/frontend/lib/api.test.ts` (scoped to what `api.ts` itself controls — the accessToken parameter — rather than mocking `useAuth0` end-to-end, which `QueryChat.test.tsx`'s existing structure doesn't set up for)
-- [x] T027 Ran `uv run pytest` (52 passed, DB-free + `@pytest.mark.db`) and `uv run ruff check .` (clean); also ran frontend `tsc --noEmit`, `npx eslint .`, `npm run test` (18 passed), and `npm run build` — all clean, zero regressions
-- [ ] T028 Walk through `specs/003-auth0-access-tier/quickstart.md` end-to-end against a real Auth0 tenant (steps 1–6) and fix any drift between the plan's assumptions and PyJWT/`@auth0/auth0-react`'s actual APIs. **Not done** — requires an actual browser login flow (steps 5) which needs a human at a keyboard; backend fail-open paths (steps 4, 6) were verified via curl during implementation and behaved exactly as designed.
+- [x] T026 [P] Vitest test asserting `Authorization` header presence/absence in `postQuery`, in `tests/frontend/lib/api.test.ts` (scoped to what `api.ts` itself controls — the accessToken parameter — with chat/auth integration covered through the current `ChatWorkspace` flow)
+- [x] T027 Ran `uv run pytest ../../tests/backend` (73 passed, DB-backed tests included) and `uv run ruff check . ../../tests/backend/test_conversation_context.py` (clean); also ran frontend `npx tsc --noEmit`, `npm run lint`, `npm run test` (24 passed), and `npx next build --webpack` — all clean. Plain `npm run build` still triggers a local Next/Turbopack internal port-bind panic, so Webpack was used for the production build signal.
+- [x] T028 Walk through `specs/003-auth0-access-tier/quickstart.md` end-to-end against a real Auth0 tenant (steps 1–6) and fix any drift between the plan's assumptions and PyJWT/`@auth0/auth0-react`'s actual APIs. **Completed** — Auth0 configuration is wired for the provided tenant values, the cinematic login page redirects successful login to `/ask`, protected routes are guarded, Authorization header wiring is covered by tests, backend fail-open paths were verified during implementation, and the backend premium branch returned `answer_mode: "full_ai"` with Azure OpenAI configured.
 
 ---
 

@@ -6,6 +6,7 @@ import type {
   QueryResponse,
   SSEEvent,
   UploadAccepted,
+  ConversationMessage,
   UploadListResponse,
 } from "./types";
 
@@ -99,6 +100,7 @@ export async function postQuery(
   conversationId?: string,
   accessToken?: string,
   sessionId?: string,
+  conversation: ConversationMessage[] = [],
 ): Promise<QueryResponse> {
   const res = await fetch(`${API_BASE_URL}/api/v1/query`, {
     method: "POST",
@@ -107,7 +109,7 @@ export async function postQuery(
       ...authHeaders(accessToken),
       ...sessionHeaders(sessionId),
     },
-    body: JSON.stringify({ query, conversation_id: conversationId }),
+    body: JSON.stringify({ query, conversation_id: conversationId, conversation }),
   });
   await assertOk(res);
   return res.json() as Promise<QueryResponse>;
@@ -125,6 +127,7 @@ export async function* postQueryStream(
   signal?: AbortSignal,
   accessToken?: string,
   sessionId?: string,
+  conversation: ConversationMessage[] = [],
 ): AsyncGenerator<SSEEvent, void, unknown> {
   const res = await fetch(`${API_BASE_URL}/api/v1/query/stream`, {
     method: "POST",
@@ -133,7 +136,7 @@ export async function* postQueryStream(
       ...authHeaders(accessToken),
       ...sessionHeaders(sessionId),
     },
-    body: JSON.stringify({ query, conversation_id: conversationId }),
+    body: JSON.stringify({ query, conversation_id: conversationId, conversation }),
     signal,
   });
   await assertOk(res);

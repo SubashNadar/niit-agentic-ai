@@ -7,6 +7,7 @@ drift apart (locked by tests/backend/test_sse_events_contract.py).
 """
 
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -36,8 +37,14 @@ class AnswerMode(StrEnum):
     fallback = "fallback"
 
 
+class ConversationMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=4000)
+
+
 class QueryRequest(BaseModel):
     query: str = Field(min_length=1, max_length=2000)
+    conversation: list[ConversationMessage] = Field(default_factory=list, max_length=8)
 
 
 class Citation(BaseModel):

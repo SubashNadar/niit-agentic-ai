@@ -15,8 +15,8 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, scoped_settings
 from app.db.models.escalation import Escalation
-from app.db.models.paper import Paper
-from app.schemas.query import AnswerMode
+from app.db.models.paper import Paper, UploadStatus
+from app.schemas.query import AnswerMode, ConversationMessage
 from app.services.generation.llm_client import generate_tokens
 from app.services.generation.synthesizer import build_citation_drafts
 from app.services.generation.token_estimate import estimate_tokens
@@ -50,6 +50,19 @@ def _paper_titles(db: Session, paper_ids: list[int]) -> dict[int, str]:
     return {row[0]: row[1] for row in rows}
 
 
+def _ready_session_upload_ids(db: Session, owner_session_id: str | None) -> list[int]:
+    if not owner_session_id:
+        return []
+    return list(
+        db.execute(
+            select(Paper.paper_id).where(
+                Paper.owner_session_id == owner_session_id,
+                Paper.upload_status == UploadStatus.ready,
+            )
+        ).scalars()
+    )
+
+
 def _create_escalation(
     db: Session,
     query: str,
@@ -71,12 +84,31 @@ def _create_escalation(
     db.commit()
 
 
+def build_contextual_query(query: str, conversation: list[ConversationMessage]) -> str:
+    """Compact recent history into the query text used by routing/retrieval/generation.
+
+    This is intentionally request-scoped: the frontend owns the visible thread, and the
+    backend uses only the bounded history sent with this request. Keeping the current
+    question last gives both keyword search and the LLM the strongest local signal.
+    """
+    if not conversation:
+        return query
+    recent = conversation[-8:]
+    lines = ["Conversation so far:"]
+    for message in recent:
+        content = " ".join(message.content.split())
+        lines.append(f"{message.role}: {content[:700]}")
+    lines.append(f"Current question: {query}")
+    return "\n".join(lines)
+
+
 def stream_query(
     db: Session,
     query: str,
     settings: Settings,
     ai_permission: bool = False,
     owner_session_id: str | None = None,
+    conversation: list[ConversationMessage] | None = None,
 ) -> Iterator[str]:
     # specs/003-auth0-access-tier, research.md item 1: a single, request-scoped
     # settings clone gates every Azure-OpenAI-backed call below via the existing
@@ -87,7 +119,13 @@ def stream_query(
     eff_settings = scoped_settings(settings, ai_permission)
     answer_mode = AnswerMode.full_ai if eff_settings.has_azure_openai else AnswerMode.fallback
 
-    decision = route_query(query, eff_settings)
+    contextual_query = build_contextual_query(query, conversation or [])
+    ready_upload_ids = _ready_session_upload_ids(db, owner_session_id)
+    decision = route_query(
+        contextual_query,
+        eff_settings,
+        allow_low_confidence_rag=bool(ready_upload_ids),
+    )
     yield to_sse_line(
         "routing_decision",
         RoutingDecisionEvent(route=decision.route, confidence=decision.confidence),
@@ -114,7 +152,7 @@ def stream_query(
 
     if decision.route == "SQL":
         answer, source_papers = resolve_sql_answer(
-            db, query, decision.entities.years, owner_session_id
+            db, contextual_query, decision.entities.years, owner_session_id
         )
         yield to_sse_line(
             "retrieval_started", RetrievalStartedEvent(candidate_papers=len(source_papers))
@@ -133,7 +171,7 @@ def stream_query(
             DoneEvent(
                 final_confidence=decision.confidence,
                 answer_mode=answer_mode,
-                context_tokens=estimate_tokens(query) + estimate_tokens(answer),
+                context_tokens=estimate_tokens(contextual_query) + estimate_tokens(answer),
             ),
         )
         return
@@ -149,13 +187,15 @@ def stream_query(
             decision.entities.topics,
             owner_session_id,
         )
+    elif decision.route == "RAG" and "session-upload context" in decision.reasoning:
+        paper_ids = ready_upload_ids
 
-    query_embedding = embed_text(query, eff_settings)
+    query_embedding = embed_text(contextual_query, eff_settings)
     dense_results = vector_search_chunks(
         db, query_embedding, owner_session_id, paper_ids=paper_ids, limit=30
     )
     sparse_results = keyword_search_chunks(
-        db, query, owner_session_id, paper_ids=paper_ids, limit=30
+        db, contextual_query, owner_session_id, paper_ids=paper_ids, limit=30
     )
     candidate_paper_count = len(
         {c.paper_id for c, _ in dense_results} | {c.paper_id for c, _ in sparse_results}
@@ -182,7 +222,9 @@ def stream_query(
     yield to_sse_line("sources_retrieved", SourcesRetrievedEvent(sources=sources))
 
     answer_parts: list[str] = []
-    for token_text in generate_tokens(query, [c.content for c in filtered_chunks], eff_settings):
+    for token_text in generate_tokens(
+        contextual_query, [c.content for c in filtered_chunks], eff_settings
+    ):
         answer_parts.append(token_text)
         yield to_sse_line("token", TokenEvent(text=token_text))
     answer = "".join(answer_parts)
@@ -218,7 +260,7 @@ def stream_query(
         )
 
     context_tokens = (
-        estimate_tokens(query)
+        estimate_tokens(contextual_query)
         + sum(estimate_tokens(c.content) for c in filtered_chunks)
         + estimate_tokens(answer)
     )

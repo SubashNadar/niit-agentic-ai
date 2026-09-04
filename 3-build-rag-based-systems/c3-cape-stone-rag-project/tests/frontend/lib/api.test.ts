@@ -131,4 +131,33 @@ describe("postQuery", () => {
     await postQuery("What is self-attention?", undefined, "test-access-token");
     expect(seenAuthHeader).toBe("Bearer test-access-token");
   });
+
+  it("sends bounded conversation history when provided", async () => {
+    let seenBody: unknown = null;
+    server.use(
+      http.post(`${API_BASE_URL}/api/v1/query`, async ({ request }) => {
+        seenBody = await request.json();
+        return HttpResponse.json(queryResponse);
+      }),
+    );
+
+    await postQuery(
+      "What about its memory usage?",
+      undefined,
+      undefined,
+      "session-1",
+      [
+        { role: "user", content: "Which method has the lowest latency?" },
+        { role: "assistant", content: "Linear Attention has the lowest latency." },
+      ],
+    );
+
+    expect(seenBody).toMatchObject({
+      query: "What about its memory usage?",
+      conversation: [
+        { role: "user", content: "Which method has the lowest latency?" },
+        { role: "assistant", content: "Linear Attention has the lowest latency." },
+      ],
+    });
+  });
 });
