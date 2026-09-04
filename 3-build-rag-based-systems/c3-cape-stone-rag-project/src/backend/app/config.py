@@ -25,6 +25,11 @@ class Settings(BaseSettings):
     azure_openai_embedding_deployment: str = "text-embedding-3-small"
     azure_openai_chat_deployment: str = "gpt-4o-mini"
     mcp_server_url: str | None = None
+    reranker_provider: str | None = None
+    reranker_api_key: str | None = None
+    reranker_model: str = "rerank-v3.5"
+    reranker_timeout_seconds: float = 3.0
+    upload_processing_backend: str = "background"
 
     # Auth0 — specs/003-auth0-access-tier. Optional, like the Azure OpenAI settings
     # above: unset means the AI-access gate stays dormant and every request uses the
@@ -51,6 +56,10 @@ class Settings(BaseSettings):
     @property
     def has_auth0(self) -> bool:
         return bool(self.auth0_domain and self.auth0_audience)
+
+    @property
+    def has_model_reranker(self) -> bool:
+        return bool(self.reranker_provider and self.reranker_api_key)
 
 
 @lru_cache

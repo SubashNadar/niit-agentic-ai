@@ -5,6 +5,11 @@ import { usePathname } from "next/navigation";
 
 const LOGIN_PATHS = new Set(["/", "/login"]);
 
+const NAV_LINKS = [
+  { href: "/ask", label: "Ask" },
+  { href: "/papers", label: "Papers" },
+];
+
 export function AppHeader() {
   const pathname = usePathname();
   const showAppNav = !LOGIN_PATHS.has(pathname);
@@ -22,13 +27,26 @@ export function AppHeader() {
           ResearchHub
         </Link>
         {showAppNav && (
-          <div className="flex items-center gap-6 text-sm font-medium text-ink-soft">
-            <Link href="/ask" className="transition-colors hover:text-accent">
-              Ask
-            </Link>
-            <Link href="/papers" className="transition-colors hover:text-accent">
-              Papers
-            </Link>
+          <div className="flex items-center gap-1.5 text-sm font-semibold">
+            {NAV_LINKS.map((link) => {
+              // Match /papers and /papers/[paperId] as the same active nav item.
+              const isActive =
+                pathname === link.href || pathname.startsWith(`${link.href}/`);
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  aria-current={isActive ? "page" : undefined}
+                  className={`rounded-md px-3 py-1.5 transition-colors ${
+                    isActive
+                      ? "bg-accent-soft text-accent"
+                      : "text-ink-soft hover:bg-surface-2 hover:text-accent"
+                  }`}
+                >
+                  {link.label}
+                </Link>
+              );
+            })}
           </div>
         )}
       </nav>

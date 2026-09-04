@@ -35,6 +35,13 @@ export function Auth0ProviderWithConfig({ children }: { children: ReactNode }) {
           (typeof window !== "undefined" ? window.location.origin : undefined),
         audience,
       }}
+      // Default cacheLocation is "memory" — a full page load (typing a URL directly,
+      // or a hard refresh) wipes it, and the SDK falls back to silent SSO via a hidden
+      // iframe, which commonly fails under modern browsers' third-party-cookie
+      // restrictions and bounces an already-logged-in user back to /login. Persisting
+      // to localStorage means the session survives a full reload without depending on
+      // that iframe round-trip at all.
+      cacheLocation="localstorage"
       onRedirectCallback={(appState) => {
         router.push(appState?.returnTo ?? "/ask");
       }}

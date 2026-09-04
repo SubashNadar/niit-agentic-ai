@@ -1,27 +1,39 @@
 """Citation-grounding guardrail (STRATEGY.md §5.7 — "the most important guardrail").
 
-Real version (Phase 2) is a lightweight NLI/entailment model or fast LLM-judge call
-answering "does this source text support this claim?" (see
-app/services/ingestion for the analogous Phase-2-stub pattern; this guardrail itself
-is NOT stubbed — the MVP substitute below is a deliberate, documented simplification per
-the implementation plan's MVP-real vs Phase-2-stub table, not a placeholder). MVP
-implementation: fuzzy/substring token-overlap between the claim and its cited source
-chunk text. Since claims are extracted directly from source-chunk sentences
-(synthesizer.py), overlap is near-total for MVP data and the check mainly guards against
-a future generation path that free-composes claims instead of quoting chunks — exactly
-the seam where a real NLI model would slot in later.
+STRATEGY.md calls for "a lightweight entailment check (NLI model or a fast LLM-judge
+call: 'does this source text support this claim?')". This module now implements that
+for real: when `settings.has_azure_openai`, every citation batch is judged in a single
+fast, temperature-0 chat completion against the project's existing chat deployment (no
+separate NLI model/dependency needed — Azure OpenAI is already the project's one AI
+resource, per CLAUDE.md's "one resource/two deployments" stack decision). Any failure —
+missing config, timeout, malformed response — falls back to the original MVP substitute:
+fuzzy/substring token-overlap between the claim and its cited source chunk text. Per
+constitution.md Principle II, the guardrail MUST run unconditionally on every request;
+falling back to the deterministic overlap check (rather than skipping verification
+outright) is what satisfies that even when the LLM-judge call is unavailable.
 """
 
+import json
 import re
 from difflib import SequenceMatcher
 
+from app.config import Settings
 from app.schemas.query import Citation, CitationStatus
 from app.services.generation.synthesizer import CitationDraft
 
-# Below this overlap ratio, a claim is not considered grounded in its cited source.
+# Below this overlap ratio, a claim is not considered grounded in its cited source
+# (offline fallback path only).
 GROUNDING_OVERLAP_THRESHOLD = 0.5
 
 _WORD_RE = re.compile(r"[a-z0-9]+")
+
+_JUDGE_SYSTEM_PROMPT = """You are a strict fact-checking judge. You will receive a JSON \
+object with a "pairs" array of {"index": int, "claim": string, "source_text": string}. \
+For each pair, decide whether source_text entails/supports claim — i.e. a careful reader \
+of source_text alone would agree claim is true. Do not use outside knowledge; judge only \
+against the given source_text. Respond with a JSON object exactly of the shape \
+{"verdicts": [{"index": int, "supported": bool}, ...]}, one entry per input pair, no \
+other keys or text."""
 
 
 def _token_overlap_ratio(claim: str, source_text: str) -> float:
@@ -38,15 +50,62 @@ def _token_overlap_ratio(claim: str, source_text: str) -> float:
     return max(overlap, sequence_ratio)
 
 
-def verify_citations(citations: list[CitationDraft]) -> list[Citation]:
+def _llm_judge_verdicts(citations: list[CitationDraft], settings: Settings) -> list[bool]:
+    """Ask the chat deployment, in one call, whether each claim is entailed by its
+    cited source text. Raises on any transport/parsing problem — callers must catch
+    and fall back rather than let a judge-call failure break the response.
+    """
+    from openai import AzureOpenAI
+
+    client = AzureOpenAI(
+        api_key=settings.azure_openai_api_key,
+        azure_endpoint=settings.azure_openai_endpoint,
+        api_version=settings.azure_openai_api_version,
+    )
+    pairs = [
+        {"index": i, "claim": draft.claim, "source_text": draft.source_text[:1500]}
+        for i, draft in enumerate(citations)
+    ]
+    response = client.chat.completions.create(
+        model=settings.azure_openai_chat_deployment,
+        max_completion_tokens=1024,
+        temperature=0,
+        response_format={"type": "json_object"},
+        messages=[
+            {"role": "system", "content": _JUDGE_SYSTEM_PROMPT},
+            {"role": "user", "content": json.dumps({"pairs": pairs})},
+        ],
+    )
+    content = response.choices[0].message.content
+    payload = json.loads(content)
+    verdicts_by_index = {int(v["index"]): bool(v["supported"]) for v in payload["verdicts"]}
+    return [verdicts_by_index[i] for i in range(len(citations))]
+
+
+def _offline_grounded(draft: CitationDraft) -> bool:
+    return _token_overlap_ratio(draft.claim, draft.source_text) >= GROUNDING_OVERLAP_THRESHOLD
+
+
+def verify_citations(
+    citations: list[CitationDraft], settings: Settings | None = None
+) -> list[Citation]:
+    """Verify each claim is grounded in its cited source text.
+
+    Uses the real LLM-judge entailment check when Azure OpenAI is configured; any
+    failure (missing config, timeout, malformed response) falls back to the
+    deterministic token-overlap check so this guardrail always runs unconditionally.
+    """
+    verdicts: list[bool] | None = None
+    if settings is not None and settings.has_azure_openai and citations:
+        try:
+            verdicts = _llm_judge_verdicts(citations, settings)
+        except Exception:  # noqa: BLE001 - fall back rather than skip verification
+            verdicts = None
+
     verified = []
-    for draft in citations:
-        ratio = _token_overlap_ratio(draft.claim, draft.source_text)
-        status = (
-            CitationStatus.confirmed
-            if ratio >= GROUNDING_OVERLAP_THRESHOLD
-            else CitationStatus.unverified
-        )
+    for i, draft in enumerate(citations):
+        supported = verdicts[i] if verdicts is not None else _offline_grounded(draft)
+        status = CitationStatus.confirmed if supported else CitationStatus.unverified
         verified.append(
             Citation(
                 claim=draft.claim, node_id=draft.node_id, paper_id=draft.paper_id, status=status

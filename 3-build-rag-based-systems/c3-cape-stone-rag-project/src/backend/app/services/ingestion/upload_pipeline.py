@@ -1,6 +1,8 @@
-"""Background ingestion for specs/002-user-paper-upload: parse -> chunk -> embed ->
-persist -> flip `Paper.upload_status`. Run via FastAPI's built-in `BackgroundTasks` from
-`app/routers/uploads.py` — never Celery/RQ (constitution v1.1.0 scope constraint).
+"""Upload ingestion for specs/002-user-paper-upload: parse -> chunk -> embed ->
+persist -> flip `Paper.upload_status`.
+
+Execution is selected by `app/services/ingestion/queue.py`: FastAPI BackgroundTasks for
+the local MVP path, inline for deterministic checks, and later a durable queue backend.
 """
 
 import logging

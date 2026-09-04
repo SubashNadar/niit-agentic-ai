@@ -22,6 +22,7 @@ from app.services.generation.synthesizer import build_citation_drafts
 from app.services.generation.token_estimate import estimate_tokens
 from app.services.guardrails.pipeline import filter_relevant_chunks, run_post_generation_guardrails
 from app.services.retrieval.embeddings import embed_text
+from app.services.retrieval.reranker import rerank_chunks
 from app.services.retrieval.sql_retriever import (
     candidate_paper_ids,
     keyword_search_chunks,
@@ -204,12 +205,13 @@ def stream_query(
         "retrieval_started", RetrievalStartedEvent(candidate_papers=candidate_paper_count)
     )
 
-    fused = reciprocal_rank_fusion(dense_results, sparse_results, top_n=8)
+    fused = reciprocal_rank_fusion(dense_results, sparse_results, top_n=30)
+    reranked = rerank_chunks(contextual_query, fused, eff_settings, top_n=8)
     filtered_chunks, _relevance_result = filter_relevant_chunks(
-        fused, settings.relevance_floor_score
+        contextual_query, reranked, settings.relevance_floor_score
     )
 
-    score_by_chunk_id = {str(c.chunk_id): s for c, s in fused}
+    score_by_chunk_id = {str(c.chunk_id): s for c, s in reranked}
     titles = _paper_titles(db, [c.paper_id for c in filtered_chunks])
     sources = [
         SourceItem(
@@ -232,7 +234,7 @@ def stream_query(
     citation_drafts = build_citation_drafts(filtered_chunks)
     retrieved_paper_ids = {c.paper_id for c in filtered_chunks}
     verified_citations, pipeline_result = run_post_generation_guardrails(
-        answer, citation_drafts, retrieved_paper_ids, decision.route
+        answer, citation_drafts, retrieved_paper_ids, decision.route, eff_settings
     )
     for citation in verified_citations:
         if citation.status.value == "confirmed":

@@ -16,6 +16,7 @@ failure instead of retrying — the escalation trigger and handoff-packet behavi
 actually cares about is fully implemented; only the intermediate retry is skipped.
 """
 
+from app.config import Settings
 from app.db.models.chunk import Chunk
 from app.schemas.guardrail import GuardrailResult, PipelineResult
 from app.schemas.query import Citation
@@ -28,9 +29,9 @@ from app.services.guardrails.schema_guardrail import validate_response_schema
 
 
 def filter_relevant_chunks(
-    scored_chunks: list[tuple[Chunk, float]], floor: float
+    query: str, scored_chunks: list[tuple[Chunk, float]], floor: float
 ) -> tuple[list[Chunk], GuardrailResult]:
-    return apply_relevance_floor(scored_chunks, floor)
+    return apply_relevance_floor(query, scored_chunks, floor)
 
 
 def run_post_generation_guardrails(
@@ -38,8 +39,9 @@ def run_post_generation_guardrails(
     citation_drafts: list[CitationDraft],
     retrieved_paper_ids: set[int],
     route_used: str,
+    settings: Settings | None = None,
 ) -> tuple[list[Citation], PipelineResult]:
-    verified_citations = verify_citations(citation_drafts)
+    verified_citations = verify_citations(citation_drafts, settings)
 
     hallucinated_result = check_hallucinated_source(citation_drafts, retrieved_paper_ids)
     numeric_result = check_numeric_fidelity(citation_drafts)
@@ -58,6 +60,7 @@ def run_post_generation_guardrails(
         "confidence": 1.0,  # placeholder for schema validation shape-only check
         "route_used": route_used,
         "sources": [],
+        "answer_mode": "fallback",  # placeholder — required field, real value is caller-side
     }
     schema_result = validate_response_schema(candidate_response)
 

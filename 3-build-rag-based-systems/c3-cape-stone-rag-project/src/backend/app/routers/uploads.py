@@ -13,7 +13,7 @@ from sqlalchemy import delete, func, select
 from app.db.models.paper import Paper, UploadStatus
 from app.dependencies import AppSettings, DbSession, SessionId
 from app.schemas.upload import UploadAccepted, UploadListItem, UploadListResponse
-from app.services.ingestion.upload_pipeline import process_upload
+from app.services.ingestion.queue import enqueue_upload_processing
 
 router = APIRouter(prefix="/api/v1/uploads", tags=["uploads"])
 
@@ -93,7 +93,7 @@ def create_upload(
         tmp.write(contents)
         tmp_path = tmp.name
 
-    background_tasks.add_task(process_upload, paper.paper_id, tmp_path, settings)
+    enqueue_upload_processing(paper.paper_id, tmp_path, settings, background_tasks)
 
     return UploadAccepted(
         paper_id=paper.paper_id, filename=filename, upload_status=UploadStatus.processing

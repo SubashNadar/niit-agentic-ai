@@ -1,24 +1,42 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { BookOpenCheck, LogIn, SearchCheck, ShieldCheck, Sparkles } from "lucide-react";
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { useOptionalAuth0 } from "@/lib/use-optional-auth0";
 
+// useSearchParams() opts this subtree into dynamic rendering and requires a Suspense
+// boundary in the App Router (its absence is a hard `next build` error, not just a
+// warning) — wrapped here, once, so both callers (app/page.tsx, app/login/page.tsx)
+// stay simple.
 export function LoginExperience() {
+  return (
+    <Suspense fallback={null}>
+      <LoginExperienceInner />
+    </Suspense>
+  );
+}
+
+function LoginExperienceInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const auth0 = useOptionalAuth0();
   const authReady = Boolean(auth0);
 
+  // AuthGate redirects here with ?returnTo=<the page the user actually wanted> (e.g.
+  // /papers) — falls back to /ask, matching the pre-existing default for a plain
+  // visit to /login with no prior destination.
+  const returnTo = searchParams.get("returnTo") || "/ask";
+
   useEffect(() => {
     if (auth0?.isAuthenticated) {
-      router.replace("/ask");
+      router.replace(returnTo);
     }
-  }, [auth0?.isAuthenticated, router]);
+  }, [auth0?.isAuthenticated, returnTo, router]);
 
   function handleLogin() {
     void auth0?.loginWithRedirect({
-      appState: { returnTo: "/ask" },
+      appState: { returnTo },
       authorizationParams: {
         redirect_uri:
           process.env.NEXT_PUBLIC_AUTH0_REDIRECT_URI ??
