@@ -67,6 +67,16 @@ class Settings(BaseSettings):
     auth0_required_permission: str = "access:llm"
     auth0_jwks_timeout_seconds: float = 3.0
 
+    # Langfuse observability (STRATEGY.md §8, constitution.md Principle VIII) — optional,
+    # like every other integration in this file. Unset means app/core/observability.py's
+    # tracing/prompt-fetch/scoring calls are all no-ops and generation is unaffected;
+    # set LANGFUSE_PUBLIC_KEY/LANGFUSE_SECRET_KEY (self-host or cloud.langfuse.com) to
+    # enable tracing + cost tracking + faithfulness score reporting for the live
+    # generation path.
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: str | None = None
+    langfuse_host: str = "https://cloud.langfuse.com"
+
     # Routing confidence gate — STRATEGY.md §4: below this, force CLARIFY rather than
     # let the system silently guess on a route it isn't sure about.
     routing_confidence_gate: float = 0.6
@@ -99,6 +109,10 @@ class Settings(BaseSettings):
     @property
     def has_mcp_academic_api(self) -> bool:
         return bool(self.mcp_server_url)
+
+    @property
+    def has_langfuse(self) -> bool:
+        return bool(self.langfuse_public_key and self.langfuse_secret_key)
 
 
 @lru_cache

@@ -168,4 +168,12 @@ def _cleanup(pdf_path: str) -> None:
 def _fail(db: Session, paper: Paper, reason: str) -> None:
     paper.upload_status = UploadStatus.failed
     paper.status_detail = reason
-    db.commit()
+    try:
+        db.commit()
+    except Exception:  # noqa: BLE001 - a failed commit here must not re-raise past
+        # process_upload's own except block, which would leave upload_status stuck
+        # at "processing" with no trace beyond the ASGI server log.
+        logger.error(
+            "Upload %s: failed to persist failure status", paper.paper_id, exc_info=True
+        )
+        db.rollback()

@@ -20,6 +20,7 @@ source of truth to follow. Revisit a decision only if it's measurably failing ev
 | Citation grounding | Post-hoc NLI/entailment verification per claim, regenerate-or-flag |
 | Streaming | SSE, typed multi-stage events, not just tokens |
 | Human handoff | Confidence + guardrail-failure triggered escalation queue with full context packet |
+| Observability | Langfuse tracing + prompt management + cost, faithfulness score sourced from the citation-grounding guardrail (§5.7), custom harness (`app/eval/`) unaffected |
 
 ---
 
@@ -298,12 +299,42 @@ abort the generation stream to avoid burning LLM tokens on an abandoned request.
 resolved`) exposed via an internal API/UI; optionally notify via email or Slack webhook
 (this is a natural fit for an MCP integration, matching the spec's external-integration
 requirement). Reviewer edits/approves the answer; the corrected answer is stored back as
-a **verified QA pair**, which feeds directly into the ragas/langfuse evaluation set from
-§0 — every escalation makes the eval harness (and future few-shot prompting) better, not
-just the one conversation.
+a **verified QA pair**, which feeds directly into the labeled case sets `app/eval/`
+consumes (§8) — every escalation makes the eval harness (and future few-shot prompting)
+better, not just the one conversation.
 
 **SLA:** unresolved escalations past a configurable timeout re-notify the escalation
 channel — don't let a packet silently rot in `pending`.
+
+---
+
+## 8. Observability (Langfuse)
+
+**Scope (v1.3.0 amendment — see constitution.md Principle VIII):** production
+observability, cost tracking, and faithfulness reporting for the live generation path
+only. Does not replace the custom eval harness (`app/eval/`, still the offline-safe,
+zero-API-key regression suite) and does not adopt `ragas` or Langfuse's own LLM-judge
+evaluation templates.
+
+- **Optional/offline-safe**: gated by `settings.has_langfuse`
+  (`LANGFUSE_PUBLIC_KEY`/`LANGFUSE_SECRET_KEY` set). Unset → every tracing/prompt-fetch/
+  scoring call is a no-op; `/query` behaves identically to today.
+- **Tracing**: one trace per `/api/v1/query` (and `/query/stream`) request, with nested
+  spans for route → retrieve → rerank → generate → guardrail-verify, mirroring the
+  pipeline stages named in this document.
+- **Prompt management**: the generation system prompt (`app/services/generation/
+  llm_client.py`) is fetched from Langfuse Prompt Management (label `production`) with a
+  local hardcoded fallback constant, so an unreachable Langfuse host cannot break
+  generation — same dual-path shape as the reranker (§3) and citation-grounding guardrail
+  (§5.7).
+- **Cost**: Azure OpenAI streaming calls request `stream_options={"include_usage": true}`
+  so prompt/completion token counts are available to attach to the Langfuse generation
+  span; the Azure deployment name is registered as a custom model price in Langfuse (its
+  default price list is OpenAI's public API pricing, not Azure's).
+- **Faithfulness**: reported as a Langfuse score (`name="faithfulness"`) computed from
+  this project's own citation-grounding guardrail result (§5.7, constitution Principle
+  II) — a single authoritative faithfulness definition, not a second one via Langfuse's
+  judge templates.
 
 ---
 
@@ -315,6 +346,8 @@ channel — don't let a packet silently rot in `pending`.
 4. Routing: classifier + confidence gate + hybrid SQL-filter-then-vector flow (§4)
 5. Guardrails: implement §5's list end to end, wire to structured output schema
 6. Streaming API: FastAPI SSE with typed events (§6)
-7. Evaluation: ragas/langfuse harness scoring retrieval accuracy, citation correctness, routing accuracy
+7. Evaluation: custom harness (`app/eval/`) scoring retrieval accuracy, citation
+   correctness, routing accuracy; Langfuse observability/cost/faithfulness for the live
+   path (§8)
 8. Human handoff: escalation table + packet + notification (§7)
 9. Docs: architecture diagram, routing logic doc, API docs, deployment guide

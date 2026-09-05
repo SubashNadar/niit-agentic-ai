@@ -128,10 +128,13 @@ describe("ChatWorkspace", () => {
     submitQuery("How does it scale with sequence length?");
     await waitFor(() => expect(screen.getAllByTestId("exchange")).toHaveLength(2));
 
+    // The thread renders the query wrapped in decorative curly quotes (an
+    // editorial pull-statement treatment), so match on the question text itself
+    // rather than the exact quoted string.
     const [firstExchange, secondExchange] = screen.getAllByTestId("exchange");
-    expect(within(firstExchange).getByText("What is self-attention?")).toBeInTheDocument();
+    expect(within(firstExchange).getByText(/What is self-attention\?/)).toBeInTheDocument();
     expect(
-      within(secondExchange).getByText("How does it scale with sequence length?"),
+      within(secondExchange).getByText(/How does it scale with sequence length\?/),
     ).toBeInTheDocument();
 
     const rail = screen.getByTestId("session-rail");

@@ -91,6 +91,17 @@ check degrades the answer, it does not break the request. This is the same categ
 non-negotiable as Principle VI: the correct behavior on an edge case is not a judgment
 call left to the implementation, it is fixed by this principle.
 
+### VIII. Observability Is a Side-Channel, Never a Gate
+*(Added v1.3.0)* Langfuse tracing, prompt-management fetches, cost/usage recording, and
+faithfulness-score reporting MUST follow the same optional/offline-safe pattern as Azure
+OpenAI: unset credentials or an unreachable Langfuse host degrade to "no tracing," never
+to a failed, slowed, or blocked request. Faithfulness scores pushed to Langfuse MUST be
+derived from this project's own citation-grounding guardrail result (Principle II) — never
+from Langfuse's own LLM-judge evaluation templates as a second, competing definition of
+"faithful." A prompt fetched from Langfuse Prompt Management MUST have a local hardcoded
+fallback constant so an unreachable Langfuse host cannot break generation, matching the
+existing dual-path shape of the reranker (Principle IV) and citation-grounding guardrail.
+
 ## Technology & Scope Constraints
 
 - **Stack is locked**: FastAPI + SQLAlchemy 2.0 + Alembic + Postgres/pgvector on the
@@ -98,14 +109,20 @@ call left to the implementation, it is fixed by this principle.
   frontend. Do not introduce a second ORM, a second migration tool, or a second frontend
   framework without a constitution amendment.
 - **MVP dependency boundary is explicit**: `sentence-transformers`/SPECTER2 adapters,
-  `cohere`/`FlagEmbedding`, `ragas`, `langfuse`, `celery`/`rq`+`redis`,
-  `grobid-client-python` are Phase-2 dependencies and MUST NOT be added to
-  `src/backend/pyproject.toml` in this pass, even transitively via a convenience package —
-  they exist only as documented Phase-2 stub signatures per Principle IV. `pymupdf` and
-  `pdfplumber` were moved off this list in v1.1.0 (see Principle IV amendment) and are
-  MVP-real dependencies scoped specifically to the user-upload ingestion path — they MUST
-  NOT be used to re-implement GROBID's structural/bibliography parsing, only per-page text
-  and table extraction for `specs/002-user-paper-upload`.
+  `cohere`/`FlagEmbedding`, `ragas`, `celery`/`rq`+`redis`, `grobid-client-python` are
+  Phase-2 dependencies and MUST NOT be added to `src/backend/pyproject.toml` in this pass,
+  even transitively via a convenience package — they exist only as documented Phase-2 stub
+  signatures per Principle IV. `pymupdf` and `pdfplumber` were moved off this list in
+  v1.1.0 (see Principle IV amendment) and are MVP-real dependencies scoped specifically to
+  the user-upload ingestion path — they MUST NOT be used to re-implement GROBID's
+  structural/bibliography parsing, only per-page text and table extraction for
+  `specs/002-user-paper-upload`. `langfuse` was moved off this list in v1.3.0 (see
+  Principle IV amendment) and is an MVP-real dependency scoped to observability/cost/
+  faithfulness-score reporting — it MUST follow the same optional/offline-safe pattern as
+  Azure OpenAI (Principle VIII): unset `LANGFUSE_PUBLIC_KEY`/`LANGFUSE_SECRET_KEY` means
+  every tracing/prompt-fetch/scoring call is a no-op and `/query` behaves identically.
+  `ragas` remains forbidden — the custom eval harness (`app/eval/`) is unaffected by this
+  amendment and is not replaced by Langfuse's own evaluation features.
 - **Background processing stays dependency-free**: user-upload ingestion (parse → chunk →
   embed) MUST run via FastAPI/Starlette's built-in `BackgroundTasks`, not a new task-queue
   dependency — Celery/RQ remain forbidden by the rule above.
@@ -140,8 +157,9 @@ call left to the implementation, it is fixed by this principle.
 - **Code review checks constitution compliance**: reviewers verify hybrid retrieval
   (Principle I), unconditional guardrail execution (Principle II), contract conformance
   (Principle III), loud Phase-2 stubs (Principle IV), confidence-gate integrity
-  (Principle V), session-content isolation (Principle VI), and fail-open AI-cost gating
-  (Principle VII) before approving a merge — not just "does it run."
+  (Principle V), session-content isolation (Principle VI), fail-open AI-cost gating
+  (Principle VII), and observability-as-side-channel (Principle VIII) before approving a
+  merge — not just "does it run."
 
 ## Governance
 
@@ -170,5 +188,15 @@ silently introduced.
   amendment). Added Principle VII (AI-cost gating fails open on every error mode, never
   fails closed into a block). Added Auth0 env vars to the offline-safe-by-default scope
   constraint, following the same optional/non-crashing pattern as Azure OpenAI.
+- **v1.3.0** (2026-09-05, langfuse observability): Genuine scope change — the project
+  gained real production observability: Langfuse tracing across the pipeline stages,
+  prompt management for the generation system prompt (with a local hardcoded fallback),
+  token-usage-based cost recording, and faithfulness scores reported from the existing
+  citation-grounding guardrail result. Graduated `langfuse` from forbidden Phase-2
+  dependency to MVP-real, scoped to observability/cost/faithfulness-reporting only (not a
+  replacement for the custom eval harness, and not a second faithfulness definition via
+  Langfuse's own judge templates). Added Principle VIII (observability is a side-channel,
+  never a gate — same optional/offline-safe pattern as Azure OpenAI). `ragas` remains a
+  forbidden dependency.
 
-**Version**: 1.2.0 | **Ratified**: 2026-08-28 | **Last Amended**: 2026-09-02
+**Version**: 1.3.0 | **Ratified**: 2026-08-28 | **Last Amended**: 2026-09-05

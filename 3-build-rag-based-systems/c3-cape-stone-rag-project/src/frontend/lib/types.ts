@@ -85,10 +85,16 @@ export interface ExternalMetadata {
   url: string | null;
 }
 
-/** GET /api/v1/papers/{paper_id} extends Paper with citation graph titles. */
+/** One entry in a citation-graph list — matches the backend's RelatedPaperOut. */
+export interface RelatedPaper {
+  paper_id: number;
+  title: string;
+}
+
+/** GET /api/v1/papers/{paper_id} extends Paper with citation graph entries. */
 export interface PaperDetail extends Paper {
-  citing_papers: string[];
-  cited_papers: string[];
+  citing_papers: RelatedPaper[];
+  cited_papers: RelatedPaper[];
   external_metadata: ExternalMetadata | null;
 }
 

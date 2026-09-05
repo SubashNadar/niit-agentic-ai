@@ -13,16 +13,16 @@ const TABS: { status: EscalationStatus; label: string }[] = [
 ];
 
 const STATUS_STYLES: Record<EscalationStatus, string> = {
-  pending: "bg-bad-soft text-bad",
-  in_review: "bg-warn-soft text-warn",
-  resolved: "bg-good-soft text-good",
+  pending: "border-bad text-bad",
+  in_review: "border-warn text-warn",
+  resolved: "border-good text-good",
 };
 
 const ROUTE_STYLES: Record<string, string> = {
-  RAG: "bg-route-rag-soft text-route-rag",
-  SQL: "bg-route-sql-soft text-route-sql",
-  HYBRID: "bg-route-hybrid-soft text-route-hybrid",
-  CLARIFY: "bg-route-clarify-soft text-route-clarify",
+  RAG: "border-route-rag text-route-rag",
+  SQL: "border-route-sql text-route-sql",
+  HYBRID: "border-route-hybrid text-route-hybrid",
+  CLARIFY: "border-route-clarify text-route-clarify",
 };
 
 function formatDate(iso: string): string {
@@ -73,8 +73,11 @@ export default function EscalationsPage() {
   return (
     <AuthGate>
       <div className="flex flex-col gap-6">
-        <div>
-          <h1 className="font-[family-name:var(--font-display)] text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
+        <div className="border-b-4 border-ink pb-6">
+          <span className="font-[family-name:var(--font-mono)] text-[11px] uppercase tracking-[0.2em] text-accent">
+            The correction desk
+          </span>
+          <h1 className="font-[family-name:var(--font-display)] text-4xl font-black italic tracking-tight text-ink sm:text-5xl">
             Escalation review
           </h1>
           <p className="mt-1 text-sm text-ink-soft">
@@ -87,7 +90,7 @@ export default function EscalationsPage() {
 
         <div
           role="tablist"
-          className="flex w-fit gap-1 rounded-lg border border-border bg-surface p-1"
+          className="flex w-fit gap-1 border-2 border-ink bg-surface p-1"
         >
           {TABS.map((tab) => (
             <button
@@ -96,9 +99,9 @@ export default function EscalationsPage() {
               role="tab"
               aria-selected={status === tab.status}
               onClick={() => setStatus(tab.status)}
-              className={`rounded-md px-3 py-1.5 text-sm font-semibold transition-colors ${
+              className={`px-3 py-1.5 font-[family-name:var(--font-mono)] text-sm font-semibold uppercase tracking-wide transition-colors ${
                 status === tab.status
-                  ? "bg-accent-soft text-accent"
+                  ? "bg-ink text-surface"
                   : "text-ink-soft hover:text-ink"
               }`}
             >
@@ -110,7 +113,7 @@ export default function EscalationsPage() {
         {error && (
           <div
             role="alert"
-            className="rounded-lg border border-bad/30 bg-bad-soft p-4 text-sm text-bad"
+            className="border-2 border-bad bg-bad-soft p-4 text-sm text-bad"
           >
             <p className="font-medium">Couldn&apos;t load escalations</p>
             <p className="mt-1 text-bad">{error}</p>
@@ -136,17 +139,17 @@ export default function EscalationsPage() {
                 <Link
                   key={escalation.escalation_id}
                   href={`/escalations/${escalation.escalation_id}`}
-                  className="group flex flex-col gap-3 rounded-md border border-l-2 border-border border-l-bad bg-surface p-4 transition-all hover:border-accent hover:shadow-md"
+                  className="group flex flex-col gap-3 border-2 border-ink bg-surface p-4 transition-colors hover:bg-accent-soft"
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className={`rounded-md px-2 py-0.5 font-mono text-xs font-semibold ${STATUS_STYLES[escalation.status]}`}
+                      className={`border px-2 py-0.5 font-[family-name:var(--font-mono)] text-xs font-semibold uppercase tracking-wide ${STATUS_STYLES[escalation.status]}`}
                     >
                       {escalation.status.replace("_", " ")}
                     </span>
                     {route && (
                       <span
-                        className={`rounded-md px-2 py-0.5 font-mono text-xs font-semibold ${ROUTE_STYLES[route] ?? "bg-surface-2 text-ink-soft"}`}
+                        className={`border px-2 py-0.5 font-[family-name:var(--font-mono)] text-xs font-semibold uppercase tracking-wide ${ROUTE_STYLES[route] ?? "border-ink-faint text-ink-soft"}`}
                       >
                         {route}
                         {typeof confidence === "number"
@@ -157,7 +160,7 @@ export default function EscalationsPage() {
                     {escalation.failed_guardrails.map((g) => (
                       <span
                         key={g}
-                        className="rounded-md bg-surface-2 px-2 py-0.5 text-xs font-medium text-ink-soft"
+                        className="border border-ink px-2 py-0.5 font-[family-name:var(--font-mono)] text-xs font-medium uppercase tracking-wide text-ink-soft"
                       >
                         {g.replace(/_/g, " ")}
                       </span>
@@ -166,7 +169,7 @@ export default function EscalationsPage() {
                       {formatDate(escalation.created_at)}
                     </span>
                   </div>
-                  <p className="line-clamp-1 text-sm font-medium text-ink group-hover:text-accent">
+                  <p className="line-clamp-1 font-[family-name:var(--font-display)] text-base italic text-ink group-hover:text-accent">
                     {firstQuestion(escalation)}
                   </p>
                   {escalation.final_answer_attempt && (

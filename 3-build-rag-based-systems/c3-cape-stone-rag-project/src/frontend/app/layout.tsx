@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
-import { Archivo, JetBrains_Mono, Source_Sans_3 } from "next/font/google";
+import { JetBrains_Mono, Playfair_Display, Source_Sans_3 } from "next/font/google";
 import { AppHeader } from "@/components/AppHeader";
 import { Auth0ProviderWithConfig } from "@/lib/auth0-provider";
 import "./globals.css";
 
-// "Citation Index" theme (see globals.css) — Archivo for display type, Source Sans 3
-// for body/UI, JetBrains Mono for the indexed/reference-number data throughout.
-const archivo = Archivo({
-  variable: "--font-archivo",
+// "Broadsheet" theme (see globals.css) — Playfair Display for oversized editorial
+// display type, Source Sans 3 for body/UI, JetBrains Mono for the indexed/
+// reference-number data (citation IDs, scores) that reads like footnote numerals.
+const playfair = Playfair_Display({
+  variable: "--font-playfair",
   subsets: ["latin"],
-  weight: ["600", "700", "800"],
+  weight: ["700", "800", "900"],
+  style: ["normal", "italic"],
 });
 
 const sourceSans = Source_Sans_3({
@@ -32,15 +34,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${archivo.variable} ${sourceSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      className={`${playfair.variable} ${sourceSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col bg-bg text-ink">
         <Auth0ProviderWithConfig>
           <AppHeader />
-          <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-8 sm:px-6">
+          <main className="flex w-full flex-1 flex-col px-4 py-8 sm:px-6 lg:px-10">
             {children}
           </main>
-          <footer className="border-t border-border py-6 text-center text-xs text-ink-faint">
+          <footer className="border-t-2 border-ink py-6 text-center font-[family-name:var(--font-mono)] text-[11px] uppercase tracking-widest text-ink-faint">
             ResearchHub — academic-paper RAG with hybrid retrieval and citation
             guardrails.
           </footer>

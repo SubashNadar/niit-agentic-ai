@@ -286,10 +286,10 @@ export function ChatWorkspace() {
   }
 
   /** Polls GET /api/v1/uploads every 1.5s until this paper leaves "processing" (or
-   * we give up after 20 tries, ~30s) — the background ingestion job on the backend
+   * we give up after 120 tries, ~3min) — the background ingestion job on the backend
    * runs independently of this request, so there's no push notification for it. */
   function pollUploadStatus(paperId: number, attempt = 0) {
-    const MAX_ATTEMPTS = 20;
+    const MAX_ATTEMPTS = 120;
     window.setTimeout(async () => {
       try {
         const { items } = await listUploads(sessionId);
@@ -362,7 +362,7 @@ export function ChatWorkspace() {
     : [];
 
   return (
-    <div className="flex h-[640px] max-h-[75vh] w-full flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-sm sm:flex-row">
+    <div className="flex h-[640px] max-h-[75vh] w-full flex-col overflow-hidden border-2 border-ink bg-surface sm:flex-row">
       <SessionRail
         exchanges={exchanges}
         archivedSessions={archivedSessions}
@@ -372,18 +372,18 @@ export function ChatWorkspace() {
 
       <div className="flex min-w-0 flex-1 overflow-hidden">
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          <div className="flex flex-none items-center justify-between border-b border-border px-4 py-2">
-            <p className="font-[family-name:var(--font-display)] text-xs font-bold text-ink-soft">
+          <div className="flex flex-none items-center justify-between border-b-2 border-ink px-4 py-2.5">
+            <p className="font-[family-name:var(--font-mono)] text-[11px] font-bold uppercase tracking-widest text-ink-soft">
               Ask the corpus
             </p>
             <button
               type="button"
               onClick={() => setShowInspector((v) => !v)}
               aria-pressed={showInspector}
-              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+              className={`inline-flex items-center gap-1.5 border-2 px-2.5 py-1 font-[family-name:var(--font-mono)] text-[11px] font-medium uppercase tracking-wide transition-colors ${
                 showInspector
-                  ? "border-accent bg-accent-soft text-accent"
-                  : "border-border-strong text-ink-soft hover:border-accent hover:text-accent"
+                  ? "border-accent bg-accent text-accent-ink"
+                  : "border-ink text-ink-soft hover:bg-ink hover:text-surface"
               }`}
             >
               <SlidersHorizontal aria-hidden="true" className="h-3 w-3" />
@@ -393,10 +393,10 @@ export function ChatWorkspace() {
 
           <ChatThread exchanges={exchanges} />
 
-          <div className="flex-none border-t border-border bg-surface-2 p-3">
+          <div className="flex-none border-t-2 border-ink bg-surface-2 p-3">
             <form
               onSubmit={handleSubmit}
-              className="flex items-center gap-2 rounded-lg border border-border-strong bg-surface py-1 pl-2.5 pr-1 transition-colors"
+              className="flex items-center gap-2 border-2 border-ink bg-surface py-1 pl-2.5 pr-1 transition-colors focus-within:border-accent"
             >
               <ContextRing
                 percent={contextPercent}
@@ -413,7 +413,7 @@ export function ChatWorkspace() {
                   type="button"
                   onClick={handleUploadClick}
                   title="Upload a PDF"
-                  className="flex h-[30px] w-[30px] flex-none items-center justify-center rounded-md text-ink-faint transition-colors hover:bg-accent-soft hover:text-accent"
+                  className="flex h-[30px] w-[30px] flex-none items-center justify-center rounded-none text-ink-faint transition-colors hover:bg-accent-soft hover:text-accent"
                 >
                   <Plus aria-hidden="true" className="h-4 w-4" />
                 </button>
@@ -438,7 +438,7 @@ export function ChatWorkspace() {
                   type="button"
                   onClick={handleStartNewSession}
                   data-testid="start-new-session"
-                  className="flex flex-none items-center gap-1.5 whitespace-nowrap rounded-md bg-accent px-4 py-2 text-xs font-semibold text-accent-ink transition-colors hover:opacity-90"
+                  className="flex flex-none items-center gap-1.5 whitespace-nowrap border-2 border-accent bg-accent px-4 py-2 font-[family-name:var(--font-mono)] text-xs font-semibold uppercase tracking-wide text-accent-ink transition-colors hover:bg-ink hover:border-ink"
                 >
                   <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />
                   Start new session
@@ -447,7 +447,7 @@ export function ChatWorkspace() {
                 <button
                   type="submit"
                   disabled={isStreaming || query.trim().length === 0}
-                  className="flex h-9 w-9 flex-none items-center justify-center rounded-md bg-accent text-accent-ink transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:bg-border-strong"
+                  className="flex h-9 w-9 flex-none items-center justify-center border-2 border-accent bg-accent text-accent-ink transition-colors hover:bg-ink hover:border-ink disabled:cursor-not-allowed disabled:border-border-strong disabled:bg-border-strong"
                 >
                   <Send aria-hidden="true" className="h-3.5 w-3.5" />
                 </button>

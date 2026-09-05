@@ -125,8 +125,12 @@ def stream_query(
 
     contextual_query = build_contextual_query(query, conversation or [])
     ready_upload_ids = _ready_session_upload_ids(db, owner_session_id)
+    # Route on the raw current-turn query, not contextual_query: Stage 1's regex
+    # short-circuit and Stage 2's offline keyword classifier both scan their whole
+    # input, so a SQL-flavored earlier turn embedded in the conversation history
+    # would otherwise hijack routing for an unrelated later question.
     decision = route_query(
-        contextual_query,
+        query,
         eff_settings,
         allow_low_confidence_rag=bool(ready_upload_ids),
     )

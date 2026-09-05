@@ -15,12 +15,12 @@ const STATUS_STYLES: Record<
   { badge: string; dot: string; label: string }
 > = {
   confirmed: {
-    badge: "bg-good-soft text-good ring-good/20 hover:opacity-90",
+    badge: "border-good text-good hover:bg-good-soft",
     dot: "bg-good",
     label: "Confirmed",
   },
   unverified: {
-    badge: "bg-warn-soft text-warn ring-warn/20 hover:opacity-90",
+    badge: "border-warn text-warn hover:bg-warn-soft",
     dot: "bg-warn",
     label: "Unverified",
   },
@@ -53,19 +53,23 @@ export function CitationBadge({
         onMouseLeave={() => setOpen(false)}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
-        className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-xs font-medium ring-1 ring-inset transition-colors ${style.badge}`}
+        className={`inline-flex items-center gap-1 border-2 bg-surface px-2 py-0.5 font-[family-name:var(--font-mono)] text-xs font-medium transition-colors ${style.badge}`}
       >
-        <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />[{index}]{" "}
+        <span className={`h-1.5 w-1.5 flex-none ${style.dot}`} />[{index}]{" "}
         {style.label}
       </button>
       {open && (
         <div
           id={popoverId}
           role="tooltip"
-          className="absolute left-1/2 top-full z-20 mt-2 w-64 -translate-x-1/2 rounded-lg border border-border bg-surface p-3 text-xs text-ink-soft shadow-lg"
+          className="absolute left-1/2 top-full z-20 mt-2 w-64 -translate-x-1/2 border-2 border-ink bg-surface p-3 text-xs text-ink-soft"
         >
-          <p className="mb-1.5 leading-relaxed">&ldquo;{claim}&rdquo;</p>
-          <p className="font-mono text-[10px] text-ink-faint">node: {nodeId}</p>
+          <p className="mb-1.5 font-[family-name:var(--font-display)] italic leading-relaxed">
+            &ldquo;{claim}&rdquo;
+          </p>
+          <p className="font-[family-name:var(--font-mono)] text-[10px] text-ink-faint">
+            node: {nodeId}
+          </p>
         </div>
       )}
     </span>

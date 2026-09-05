@@ -76,8 +76,11 @@ export default function PapersPage() {
   return (
     <AuthGate>
       <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="font-[family-name:var(--font-display)] text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
+      <div className="border-b-4 border-ink pb-6">
+        <span className="font-[family-name:var(--font-mono)] text-[11px] uppercase tracking-[0.2em] text-accent">
+          The corpus index
+        </span>
+        <h1 className="font-[family-name:var(--font-display)] text-4xl font-black italic tracking-tight text-ink sm:text-5xl">
           Browse papers
         </h1>
         <p className="mt-1 text-sm text-ink-soft">
@@ -87,7 +90,7 @@ export default function PapersPage() {
 
       <form
         onSubmit={applyFilters}
-        className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-surface p-4 sm:grid-cols-4"
+        className="grid grid-cols-2 gap-3 border-2 border-ink bg-surface p-4 sm:grid-cols-4"
       >
         <label className="flex flex-col gap-1 text-xs font-medium text-ink-faint">
           Year
@@ -100,7 +103,7 @@ export default function PapersPage() {
                 year: e.target.value ? Number(e.target.value) : undefined,
               }))
             }
-            className="rounded-md border border-border-strong bg-surface px-2 py-1.5 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
+            className="rounded-none border border-ink bg-surface px-2 py-1.5 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
           />
         </label>
         <label className="flex flex-col gap-1 text-xs font-medium text-ink-faint">
@@ -111,7 +114,7 @@ export default function PapersPage() {
             onChange={(e) =>
               setPendingFilters((prev) => ({ ...prev, venue: e.target.value }))
             }
-            className="rounded-md border border-border-strong bg-surface px-2 py-1.5 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
+            className="rounded-none border border-ink bg-surface px-2 py-1.5 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
           />
         </label>
         <label className="flex flex-col gap-1 text-xs font-medium text-ink-faint">
@@ -125,7 +128,7 @@ export default function PapersPage() {
                 author: e.target.value,
               }))
             }
-            className="rounded-md border border-border-strong bg-surface px-2 py-1.5 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
+            className="rounded-none border border-ink bg-surface px-2 py-1.5 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
           />
         </label>
         <label className="flex flex-col gap-1 text-xs font-medium text-ink-faint">
@@ -139,13 +142,13 @@ export default function PapersPage() {
                 keyword: e.target.value,
               }))
             }
-            className="rounded-md border border-border-strong bg-surface px-2 py-1.5 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
+            className="rounded-none border border-ink bg-surface px-2 py-1.5 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
           />
         </label>
         <div className="col-span-2 flex items-end gap-2 sm:col-span-4">
           <button
             type="submit"
-            className="rounded-md bg-accent px-4 py-1.5 text-sm font-semibold text-accent-ink hover:opacity-90"
+            className="border-2 border-accent bg-accent px-4 py-1.5 font-[family-name:var(--font-mono)] text-sm font-semibold uppercase tracking-wide text-accent-ink hover:bg-ink hover:border-ink"
           >
             Apply filters
           </button>
@@ -155,7 +158,7 @@ export default function PapersPage() {
               setPendingFilters(EMPTY_FILTERS);
               setFilters(EMPTY_FILTERS);
             }}
-            className="rounded-md px-4 py-1.5 text-sm font-medium text-ink-soft hover:text-ink"
+            className="border-2 border-transparent px-4 py-1.5 font-[family-name:var(--font-mono)] text-sm font-medium uppercase tracking-wide text-ink-soft hover:text-ink"
           >
             Reset
           </button>
@@ -165,7 +168,7 @@ export default function PapersPage() {
       {error && (
         <div
           role="alert"
-          className="rounded-lg border border-bad/30 bg-bad-soft p-4 text-sm text-bad"
+          className="border-2 border-bad bg-bad-soft p-4 text-sm text-bad"
         >
           <p className="font-medium">Couldn&apos;t load papers</p>
           <p className="mt-1 text-bad">{error}</p>
@@ -191,9 +194,9 @@ export default function PapersPage() {
               <Link
                 key={paper.paper_id}
                 href={`/papers/${paper.paper_id}`}
-                className="group flex flex-col gap-2 rounded-md border border-l-2 border-border border-l-accent bg-surface p-4 transition-all hover:border-accent hover:shadow-md"
+                className="group flex flex-col gap-2 border-2 border-ink bg-surface p-4 transition-colors hover:bg-accent-soft"
               >
-                <h2 className="font-semibold text-ink group-hover:text-accent">
+                <h2 className="font-[family-name:var(--font-display)] text-lg font-bold italic text-ink group-hover:text-accent">
                   {paper.title}
                 </h2>
                 <p className="line-clamp-2 text-sm text-ink-soft">
@@ -219,7 +222,7 @@ export default function PapersPage() {
                 type="button"
                 disabled={page <= 1}
                 onClick={() => goToPage(page - 1)}
-                className="rounded-md border border-border-strong px-3 py-1 font-medium text-ink-soft hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-40"
+                className="border-2 border-ink px-3 py-1 font-[family-name:var(--font-mono)] font-medium uppercase tracking-wide text-ink-soft hover:bg-ink hover:text-surface disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink-soft"
               >
                 Previous
               </button>
@@ -227,7 +230,7 @@ export default function PapersPage() {
                 type="button"
                 disabled={page >= totalPages}
                 onClick={() => goToPage(page + 1)}
-                className="rounded-md border border-border-strong px-3 py-1 font-medium text-ink-soft hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-40"
+                className="border-2 border-ink px-3 py-1 font-[family-name:var(--font-mono)] font-medium uppercase tracking-wide text-ink-soft hover:bg-ink hover:text-surface disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink-soft"
               >
                 Next
               </button>

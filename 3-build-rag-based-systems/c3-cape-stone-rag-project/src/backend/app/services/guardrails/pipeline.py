@@ -17,6 +17,7 @@ actually cares about is fully implemented; only the intermediate retry is skippe
 """
 
 from app.config import Settings
+from app.core import observability
 from app.db.models.chunk import Chunk
 from app.schemas.guardrail import GuardrailResult, PipelineResult
 from app.schemas.query import Citation
@@ -53,6 +54,15 @@ def run_post_generation_guardrails(
         passed=grounding_passed,
         detail=f"{unverified_count}/{len(citation_drafts)} citations unverified",
     )
+
+    if settings is not None and citation_drafts:
+        # Faithfulness reported to Langfuse *is* this guardrail's own result — never a
+        # second, Langfuse-judge-derived definition (constitution.md Principle VIII).
+        observability.score_faithfulness(
+            settings,
+            (len(citation_drafts) - unverified_count) / len(citation_drafts),
+            comment=f"{unverified_count}/{len(citation_drafts)} citations unverified",
+        )
 
     candidate_response = {
         "answer": answer,

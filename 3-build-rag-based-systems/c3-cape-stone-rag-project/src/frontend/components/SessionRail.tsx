@@ -30,7 +30,7 @@ function UploadRow({
         : "text-ink-faint";
 
   return (
-    <div className="flex items-start gap-1.5 rounded-md px-2 py-1.5">
+    <div className="flex items-start gap-1.5 rounded-none px-2 py-1.5">
       <FileText aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 flex-none text-accent" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-[11.5px] font-medium text-ink">{upload.fileName}</p>
@@ -76,7 +76,7 @@ export function SessionRail({
   return (
     <aside
       data-testid="session-rail"
-      className="flex w-full flex-col gap-3.5 overflow-y-auto border-b border-border bg-surface-2 p-2.5 sm:w-56 sm:flex-none sm:border-b-0 sm:border-r"
+      className="flex w-full flex-col gap-3.5 overflow-y-auto border-b-2 border-ink bg-surface-2 p-2.5 sm:w-56 sm:flex-none sm:border-b-0 sm:border-r-2"
     >
       <div>
         <div className="flex items-center gap-1.5 px-1.5 pb-1.5 text-[10px] font-bold uppercase tracking-wide text-ink-faint">
@@ -94,7 +94,7 @@ export function SessionRail({
         )}
       </div>
 
-      <div className="h-px bg-border" />
+      <div className="h-px bg-ink/20" />
 
       <div>
         <div className="flex items-center gap-1.5 px-1.5 pb-1.5 text-[10px] font-bold uppercase tracking-wide text-ink-faint">
@@ -108,7 +108,7 @@ export function SessionRail({
             {exchanges.map((ex, i) => (
               <div
                 key={ex.id}
-                className={`rounded-md px-2 py-1.5 ${i === exchanges.length - 1 ? "bg-accent-soft" : ""}`}
+                className={`rounded-none px-2 py-1.5 ${i === exchanges.length - 1 ? "bg-accent-soft" : ""}`}
               >
                 <p
                   className={`line-clamp-2 text-[12px] leading-snug ${
@@ -138,7 +138,7 @@ export function SessionRail({
             {archivedSessions.map((session) => {
               const first = session.exchanges[0];
               return (
-                <div key={session.id} className="rounded-md px-2 py-1.5 opacity-80">
+                <div key={session.id} className="rounded-none px-2 py-1.5 opacity-80">
                   <p className="line-clamp-1 text-[12px] text-ink-soft">
                     {first?.query ?? "Session"}
                   </p>

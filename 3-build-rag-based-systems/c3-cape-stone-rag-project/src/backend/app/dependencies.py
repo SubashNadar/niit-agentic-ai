@@ -49,10 +49,9 @@ def resolve_ai_permission(
 ) -> bool:
     """The sole enforcement point for constitution.md Principle VII: AI-cost gating
     fails open, never fails closed on error. This function MUST NEVER raise —
-    returns True only for a fully verified Auth0 access token whose `permissions`
-    claim contains `settings.auth0_required_permission`. Every other case (no
-    header, malformed/tampered/expired token, wrong audience/issuer, JWKS
-    unreachable or slow, permission claim absent, or Auth0 not configured at all)
+    returns True for any fully verified Auth0 access token (any authenticated user).
+    Every other case (no header, malformed/tampered/expired token, wrong
+    audience/issuer, JWKS unreachable or slow, or Auth0 not configured at all)
     resolves to False — the offline fallback, never an error and never granted
     access. See specs/003-auth0-access-tier/research.md item 5.
     """
@@ -67,7 +66,7 @@ def resolve_ai_permission(
     try:
         jwks_client = _jwks_client(settings.auth0_domain, settings.auth0_jwks_timeout_seconds)
         signing_key = jwks_client.get_signing_key_from_jwt(token)
-        payload = jwt.decode(
+        jwt.decode(
             token,
             signing_key.key,
             algorithms=["RS256"],
@@ -78,8 +77,7 @@ def resolve_ai_permission(
         logger.info("AI-access token verification failed; using the offline fallback.")
         return False
 
-    permissions = payload.get("permissions", [])
-    return settings.auth0_required_permission in permissions
+    return True
 
 
 AiPermission = Annotated[bool, Depends(resolve_ai_permission)]

@@ -61,6 +61,30 @@ def test_sql_route_counts_papers_citing_a_title(client: TestClient) -> None:
     assert "cite" in body["answer"]
 
 
+def test_conceptual_followup_after_sql_turn_does_not_inherit_sql_route(
+    client: TestClient,
+) -> None:
+    # Regression test: routing must key off the current turn's query alone. A
+    # SQL-flavored prior question sitting in `conversation` history used to leak
+    # into the text handed to the router (via contextual_query), so Stage 1's
+    # "how many citations?" regex short-circuit — meant to scan only the current
+    # question — matched against the embedded prior turn instead and hijacked
+    # routing for this unrelated conceptual follow-up.
+    response = client.post(
+        "/api/v1/query",
+        json={
+            "query": "Explain how flash attention improves memory efficiency.",
+            "conversation": [
+                {"role": "user", "content": "How many citations does BERT have?"},
+                {"role": "assistant", "content": "BERT has 50000 citations."},
+            ],
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["route_used"] != "SQL"
+
+
 def test_rag_route_returns_well_formed_response(client: TestClient) -> None:
     response = client.post(
         "/api/v1/query", json={"query": "compare attention efficiency approaches across these papers"}

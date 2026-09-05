@@ -1,10 +1,11 @@
 """DB-free, load-bearing: resolve_ai_permission() is the sole enforcement point for
 constitution.md Principle VII (AI-cost gating fails open, never fails closed on error).
-Every test here proves one of two directions of that guarantee: an invalid/unverifiable
-credential must never be treated as granted access, and a verification failure of any
-kind (malformed token, expired, wrong audience/issuer, JWKS unreachable, Auth0
-unconfigured) must never raise or block — always a plain `False`, meaning "use the
-offline fallback."
+Grants access to any authenticated (fully verified) Auth0 user -- the `permissions`
+claim is no longer checked. Every test here proves one of two directions of that
+guarantee: an invalid/unverifiable credential must never be treated as granted access,
+and a verification failure of any kind (malformed token, expired, wrong
+audience/issuer, JWKS unreachable, Auth0 unconfigured) must never raise or block —
+always a plain `False`, meaning "use the offline fallback."
 """
 
 import time
@@ -139,20 +140,22 @@ def test_wrong_issuer_denies_without_raising(monkeypatch) -> None:
     assert resolve_ai_permission(_auth0_settings(), authorization=f"Bearer {token}") is False
 
 
-def test_missing_permission_claim_denies_without_raising(monkeypatch) -> None:
+def test_missing_permission_claim_still_grants_access(monkeypatch) -> None:
+    # Any authenticated (verified) user gets AI access now -- the `permissions`
+    # claim is no longer checked, so its absence doesn't matter.
     private_key, public_key = _rsa_keypair()
     token = _make_token(private_key, permissions=())
     _patch_jwks_client(monkeypatch, _FakeJWKSClient(public_key=public_key))
 
-    assert resolve_ai_permission(_auth0_settings(), authorization=f"Bearer {token}") is False
+    assert resolve_ai_permission(_auth0_settings(), authorization=f"Bearer {token}") is True
 
 
-def test_wrong_permission_denies_without_raising(monkeypatch) -> None:
+def test_unrelated_permission_still_grants_access(monkeypatch) -> None:
     private_key, public_key = _rsa_keypair()
     token = _make_token(private_key, permissions=("some:other-permission",))
     _patch_jwks_client(monkeypatch, _FakeJWKSClient(public_key=public_key))
 
-    assert resolve_ai_permission(_auth0_settings(), authorization=f"Bearer {token}") is False
+    assert resolve_ai_permission(_auth0_settings(), authorization=f"Bearer {token}") is True
 
 
 # --- T019: JWKS unreachable / times out -> deny, never raise, never hang ---

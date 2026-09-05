@@ -1,5 +1,6 @@
-"""Minimal structured logging setup — stdlib `logging` with a consistent format, no
-external log-aggregation dependency in the MVP (langfuse et al. are Phase 2).
+"""Minimal structured logging setup — stdlib `logging` with a consistent format. Real
+production tracing/cost/faithfulness-score reporting is Langfuse
+(`app/core/observability.py`, STRATEGY.md §8), not this module.
 """
 
 import logging

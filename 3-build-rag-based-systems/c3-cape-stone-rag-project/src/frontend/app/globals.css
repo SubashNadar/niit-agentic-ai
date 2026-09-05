@@ -1,77 +1,79 @@
 @import "tailwindcss";
 
 /*
- * "Citation Index" theme — picked from the "Four Looks" design exploration.
- * Cool paper-white ground, one confident petrol-teal accent, Archivo for display
- * type, numbered/indexed visual language (earned here since the content really is
- * an index: papers, citations, scores). Route badges keep distinct hues (RAG/SQL/
- * HYBRID/CLARIFY) since that color-coding carries real information the theme
- * shouldn't flatten away.
+ * "Broadsheet" theme — supersedes the earlier "Modern SaaS" indigo identity.
+ * Bold editorial/magazine language: stark cream-paper/black/white with exactly one
+ * loud accent (a masthead vermillion), oversized serif display type (Playfair
+ * Display), thick ruled borders instead of soft shadows, and sharp corners instead
+ * of rounded ones (see the site-wide rounded-none pass). Route badges stay as
+ * black-ruled kicker tags distinguished by a small accent dot rather than soft
+ * colorful pill fills, so the restrained print palette isn't broken by four loud
+ * competing hues.
  */
 
 :root {
-  --color-bg: #f4f6f7;
-  --color-surface: #ffffff;
-  --color-surface-2: #eef2f2;
-  --color-border: #dde3e3;
-  --color-border-strong: #b7c4c3;
+  --color-bg: #f2ede1;
+  --color-surface: #fffdf7;
+  --color-surface-2: #e9e2d0;
+  --color-border: #141110;
+  --color-border-strong: #141110;
 
-  --color-ink: #10201f;
-  --color-ink-soft: #52706d;
-  --color-ink-faint: #8ea3a1;
+  --color-ink: #141110;
+  --color-ink-soft: #4a453e;
+  --color-ink-faint: #837b6d;
 
-  --color-accent: #0a6c6c;
-  --color-accent-ink: #ffffff;
-  --color-accent-soft: #e1eeed;
+  --color-accent: #c81d25;
+  --color-accent-ink: #fffdf7;
+  --color-accent-soft: #f6dcda;
 
-  --color-good: #0a6c6c;
-  --color-good-soft: #e1eeed;
-  --color-warn: #c07418;
-  --color-warn-soft: #f7e9d5;
-  --color-bad: #c0392b;
-  --color-bad-soft: #fbe4e1;
+  --color-good: #295c3e;
+  --color-good-soft: #dde5d6;
+  --color-warn: #93650f;
+  --color-warn-soft: #ecdfbd;
+  --color-bad: #8a1f1f;
+  --color-bad-soft: #f0dcd4;
 
-  --color-route-rag: #0a6c6c;
-  --color-route-rag-soft: #e1eeed;
-  --color-route-sql: #2563a8;
-  --color-route-sql-soft: #e3edf7;
-  --color-route-hybrid: #8b3a62;
-  --color-route-hybrid-soft: #f4e5ee;
-  --color-route-clarify: #c07418;
-  --color-route-clarify-soft: #f7e9d5;
+  --color-route-rag: #c81d25;
+  --color-route-rag-soft: #f6dcda;
+  --color-route-sql: #1d3f6e;
+  --color-route-sql-soft: #dde3ec;
+  --color-route-hybrid: #5c2a63;
+  --color-route-hybrid-soft: #e6dbe7;
+  --color-route-clarify: #93650f;
+  --color-route-clarify-soft: #ecdfbd;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-bg: #0a1414;
-    --color-surface: #0f1b1b;
-    --color-surface-2: #142424;
-    --color-border: #1f3232;
-    --color-border-strong: #2c4545;
+    --color-bg: #100e0c;
+    --color-surface: #1a1613;
+    --color-surface-2: #241f1a;
+    --color-border: #f2ede1;
+    --color-border-strong: #f2ede1;
 
-    --color-ink: #e8f0ef;
-    --color-ink-soft: #9fb8b5;
-    --color-ink-faint: #5f7d7a;
+    --color-ink: #f2ede1;
+    --color-ink-soft: #bfb6a6;
+    --color-ink-faint: #877d6d;
 
-    --color-accent: #2dd4bf;
-    --color-accent-ink: #06201d;
-    --color-accent-soft: #113330;
+    --color-accent: #ff6a52;
+    --color-accent-ink: #100e0c;
+    --color-accent-soft: #3a2019;
 
-    --color-good: #2dd4bf;
-    --color-good-soft: #10302c;
-    --color-warn: #e0a030;
-    --color-warn-soft: #3a2a10;
-    --color-bad: #f0776a;
-    --color-bad-soft: #3a1a16;
+    --color-good: #6fae82;
+    --color-good-soft: #1c2e20;
+    --color-warn: #d9a441;
+    --color-warn-soft: #332a13;
+    --color-bad: #e2685a;
+    --color-bad-soft: #341c17;
 
-    --color-route-rag: #2dd4bf;
-    --color-route-rag-soft: #10302c;
-    --color-route-sql: #6ba8e0;
-    --color-route-sql-soft: #142a3a;
-    --color-route-hybrid: #d17ba8;
-    --color-route-hybrid-soft: #331c28;
-    --color-route-clarify: #e0a030;
-    --color-route-clarify-soft: #3a2a10;
+    --color-route-rag: #ff6a52;
+    --color-route-rag-soft: #3a2019;
+    --color-route-sql: #7fa3d6;
+    --color-route-sql-soft: #1a2634;
+    --color-route-hybrid: #c98ecf;
+    --color-route-hybrid-soft: #2c1f2f;
+    --color-route-clarify: #d9a441;
+    --color-route-clarify-soft: #332a13;
   }
 }
 
@@ -103,7 +105,7 @@
   --color-route-clarify-soft: var(--color-route-clarify-soft);
 
   --font-sans: var(--font-source-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-archivo), var(--font-source-sans), ui-sans-serif, sans-serif;
+  --font-display: var(--font-playfair), Georgia, "Times New Roman", serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, "SFMono-Regular", monospace;
 }
 
@@ -111,4 +113,10 @@ body {
   background: var(--color-bg);
   color: var(--color-ink);
   font-family: var(--font-sans);
+}
+
+/* Editorial rule: a thin horizontal divider styled like a printed column rule. */
+.rule {
+  border-top: 1px solid var(--color-ink);
+  opacity: 0.18;
 }

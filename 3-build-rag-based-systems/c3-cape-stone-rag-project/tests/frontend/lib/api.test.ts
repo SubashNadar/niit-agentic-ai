@@ -28,8 +28,9 @@ const paperListResponse: PaperListResponse = {
 
 const paperDetailResponse: PaperDetail = {
   ...paperListResponse.items[0],
-  citing_papers: ["BERT"],
+  citing_papers: [{ paper_id: 2, title: "BERT" }],
   cited_papers: [],
+  external_metadata: null,
 };
 
 const queryResponse: QueryResponse = {

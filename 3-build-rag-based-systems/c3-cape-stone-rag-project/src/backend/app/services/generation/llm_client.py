@@ -1,22 +1,34 @@
 """Thin LLM client wrapper for answer generation.
 
 Offline-safe: when Azure OpenAI isn't configured (`settings.has_azure_openai` is False),
-`generate_tokens()` yields a clearly-labeled stub token stream built from the retrieved
+`generate_tokens()` yields a deterministic stub token stream built from the retrieved
 chunk text instead of raising or hanging, so the SSE `/query/stream` endpoint (and the
 non-streaming `/query` endpoint, which just consumes this generator to completion) always
-produce a well-formed response. The stub is deterministic and openly says it's a stub —
-never presented as a real model output.
+produce a well-formed response. The stub text itself carries no label — callers surface
+that this is offline/fallback output via `QueryResponse.answer_mode` /
+`AnswerResultEvent.answer_mode` (see app/schemas/query.py) instead, so it's never presented
+as a real model output while keeping the rendered answer text clean.
+
+Langfuse observability (STRATEGY.md §8): the real Azure OpenAI path is wrapped in a
+Langfuse generation span (tracing + token-usage-based cost), and its system prompt is
+fetched from Langfuse Prompt Management with `_SYSTEM_PROMPT` below as the local fallback
+constant — see `app/core/observability.py`. Both are no-ops when Langfuse isn't
+configured, so this module's offline-safety story is unchanged.
 """
 
 import re
 from collections.abc import Iterator
+from typing import Any
 
 from app.config import Settings
+from app.core import observability
 
 _SYSTEM_PROMPT = """You are ResearchHub's research assistant. Answer ONLY using the \
 provided context chunks below; never use outside/parametric knowledge for factual \
 claims. Every factual sentence must be traceable to one of the provided chunks. Be \
 concise and precise about numbers."""
+
+_SYSTEM_PROMPT_NAME = "researchhub-system-prompt"
 
 
 _STOPWORDS = {
@@ -57,24 +69,42 @@ def _best_stub_context(query: str, context_chunks: list[str]) -> str:
 def _stub_tokens(query: str, context_chunks: list[str]) -> Iterator[str]:
     """Deterministic offline fallback: a short templated synthesis of the retrieved
     chunk text, chunked into a handful of "tokens" to still exercise the SSE `token`
-    event stream. Prefixed so it is unmistakably not a real generation.
+    event stream. Unlabeled here — `answer_mode` is what tells callers this is a
+    fallback, not the answer text (see module docstring).
     """
     if context_chunks:
         snippet = _best_stub_context(query, context_chunks)[:280].rstrip()
-        body = (
-            f"[offline stub — Azure OpenAI not configured] Based on the retrieved "
-            f"context: {snippet}..."
-        )
+        body = f"Based on the retrieved context: {snippet}..."
     else:
-        body = (
-            "[offline stub — Azure OpenAI not configured] No relevant context was "
-            "retrieved for this query."
-        )
+        body = "No relevant context was retrieved for this query."
     words = body.split(" ")
     # Yield in small groups so the stream still emits multiple `token` events, matching
     # the shape of a real streamed completion.
     for i in range(0, len(words), 4):
         yield " ".join(words[i : i + 4]) + " "
+
+
+def _create_stream(client: Any, settings: Settings, system_prompt: str, context: str, query: str):
+    messages = [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": f"Context:\n{context}\n\nQuestion: {query}"},
+    ]
+    kwargs: dict[str, Any] = dict(
+        model=settings.azure_openai_chat_deployment,
+        max_completion_tokens=1024,
+        stream=True,
+        messages=messages,
+    )
+    if settings.has_langfuse:
+        # Best-effort: only Langfuse cost tracking needs per-token usage, and some Azure
+        # OpenAI API versions reject `stream_options`. Failing here must not fall back to
+        # the offline stub (that would wrongly turn a tracing nicety into a broken real
+        # answer) — just retry the same call without it.
+        try:
+            return client.chat.completions.create(**kwargs, stream_options={"include_usage": True})
+        except Exception:  # noqa: BLE001
+            pass
+    return client.chat.completions.create(**kwargs)
 
 
 def _azure_openai_tokens(
@@ -88,22 +118,32 @@ def _azure_openai_tokens(
         api_version=settings.azure_openai_api_version,
     )
     context = "\n\n".join(f"[chunk {i}] {c}" for i, c in enumerate(context_chunks))
+    system_prompt = observability.get_prompt(settings, _SYSTEM_PROMPT_NAME, _SYSTEM_PROMPT)
     try:
-        stream = client.chat.completions.create(
+        with observability.generation_span(
+            settings,
+            name="synthesize-answer",
             model=settings.azure_openai_chat_deployment,
-            max_completion_tokens=1024,
-            stream=True,
-            messages=[
-                {"role": "system", "content": _SYSTEM_PROMPT},
-                {"role": "user", "content": f"Context:\n{context}\n\nQuestion: {query}"},
-            ],
-        )
-        for chunk in stream:
-            if not chunk.choices:
-                continue
-            delta = chunk.choices[0].delta.content
-            if delta:
-                yield delta
+            input_payload={"query": query, "context_chunk_count": len(context_chunks)},
+        ) as generation:
+            stream = _create_stream(client, settings, system_prompt, context, query)
+            full_text: list[str] = []
+            for chunk in stream:
+                if generation is not None and getattr(chunk, "usage", None):
+                    generation.update(
+                        usage_details={
+                            "input": chunk.usage.prompt_tokens,
+                            "output": chunk.usage.completion_tokens,
+                        }
+                    )
+                if not chunk.choices:
+                    continue
+                delta = chunk.choices[0].delta.content
+                if delta:
+                    full_text.append(delta)
+                    yield delta
+            if generation is not None:
+                generation.update(output="".join(full_text))
     except Exception:  # noqa: BLE001 - fall back rather than break the stream mid-flight
         yield from _stub_tokens(query, context_chunks)
 

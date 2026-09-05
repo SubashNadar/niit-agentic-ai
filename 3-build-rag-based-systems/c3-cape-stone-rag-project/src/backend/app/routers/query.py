@@ -70,8 +70,10 @@ def query(
 
     contextual_query = build_contextual_query(payload.query, payload.conversation)
     ready_upload_ids = _ready_session_upload_ids(db, session_id)
+    # Route on the raw current-turn query, not contextual_query — see the matching
+    # comment in stream_query.py for why routing must not see prior-turn text.
     decision = route_query(
-        contextual_query,
+        payload.query,
         eff_settings,
         allow_low_confidence_rag=bool(ready_upload_ids),
     )
