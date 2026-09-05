@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { AuthStatus } from "@/components/AuthStatus";
 
 const LOGIN_PATHS = new Set(["/", "/login"]);
 
@@ -28,26 +29,30 @@ export function AppHeader() {
           ResearchHub
         </Link>
         {showAppNav && (
-          <div className="flex items-center gap-1.5 text-sm font-semibold">
-            {NAV_LINKS.map((link) => {
-              // Match /papers and /papers/[paperId] as the same active nav item.
-              const isActive =
-                pathname === link.href || pathname.startsWith(`${link.href}/`);
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  aria-current={isActive ? "page" : undefined}
-                  className={`rounded-md px-3 py-1.5 transition-colors ${
-                    isActive
-                      ? "bg-accent-soft text-accent"
-                      : "text-ink-soft hover:bg-surface-2 hover:text-accent"
-                  }`}
-                >
-                  {link.label}
-                </Link>
-              );
-            })}
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-1.5 text-sm font-semibold">
+              {NAV_LINKS.map((link) => {
+                // Match /papers and /papers/[paperId] as the same active nav item.
+                const isActive =
+                  pathname === link.href ||
+                  pathname.startsWith(`${link.href}/`);
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    aria-current={isActive ? "page" : undefined}
+                    className={`rounded-md px-3 py-1.5 transition-colors ${
+                      isActive
+                        ? "bg-accent-soft text-accent"
+                        : "text-ink-soft hover:bg-surface-2 hover:text-accent"
+                    }`}
+                  >
+                    {link.label}
+                  </Link>
+                );
+              })}
+            </div>
+            <AuthStatus />
           </div>
         )}
       </nav>

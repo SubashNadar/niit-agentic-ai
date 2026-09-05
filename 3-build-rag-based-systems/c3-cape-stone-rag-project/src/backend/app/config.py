@@ -24,7 +24,18 @@ class Settings(BaseSettings):
     azure_openai_api_version: str = "2024-06-01"
     azure_openai_embedding_deployment: str = "text-embedding-3-small"
     azure_openai_chat_deployment: str = "gpt-4o-mini"
+
+    # External academic API integration (STRATEGY.md §7's other named MCP use case —
+    # escalation notification is the separate, already-built
+    # app/services/integrations/notifications.py). Optional/offline-safe like every
+    # other integration here: unset means app/services/integrations/mcp_client.py never
+    # makes a network call and GET /api/v1/papers/{paper_id} simply omits live
+    # citation-graph data. Set to Semantic Scholar's public Graph API base URL
+    # (https://api.semanticscholar.org/graph/v1) to enable it; MCP_API_KEY is optional
+    # (raises Semantic Scholar's unauthenticated rate limit, not required to use it).
     mcp_server_url: str | None = None
+    mcp_api_key: str | None = None
+    mcp_timeout_seconds: float = 5.0
 
     # Escalation notification (STRATEGY.md §7) — optional, like every other external
     # integration in this file. Unset means escalations are still created and queued,
@@ -84,6 +95,10 @@ class Settings(BaseSettings):
     @property
     def has_grobid(self) -> bool:
         return bool(self.grobid_url)
+
+    @property
+    def has_mcp_academic_api(self) -> bool:
+        return bool(self.mcp_server_url)
 
 
 @lru_cache

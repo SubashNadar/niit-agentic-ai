@@ -7,6 +7,11 @@ of whose session is asking, since it has no curated bibliographic metadata (auth
 keywords, citation graph) to browse and is reached through GET /api/v1/uploads instead.
 Without this filter, every uploaded paper would leak into the public papers list for
 every visitor, which is a stronger violation than "just" leaking to another session.
+
+GET /{paper_id} additionally attaches `external_metadata` — a live Semantic Scholar
+lookup via app/services/integrations/mcp_client.py — when `MCP_SERVER_URL` is
+configured; omitted (not null-filled) when unconfigured or the lookup fails, since it's
+optional enrichment on top of the local corpus data, never a dependency of it.
 """
 
 from fastapi import APIRouter, HTTPException, Query
@@ -14,14 +19,16 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
 from app.db.models.paper import Author, Citation, Keyword, Paper, PaperAuthor, PaperKeyword
-from app.dependencies import DbSession
+from app.dependencies import AppSettings, DbSession
 from app.schemas.paper import (
     AuthorOut,
+    ExternalMetadataOut,
     PaperDetail,
     PaperListItem,
     PaperListResponse,
     RelatedPaperOut,
 )
+from app.services.integrations.mcp_client import fetch_external_paper_metadata
 
 router = APIRouter(prefix="/api/v1/papers", tags=["papers"])
 
@@ -87,7 +94,7 @@ def list_papers(
 
 
 @router.get("/{paper_id}", response_model=PaperDetail)
-def get_paper(db: DbSession, paper_id: int) -> PaperDetail:
+def get_paper(db: DbSession, settings: AppSettings, paper_id: int) -> PaperDetail:
     stmt = (
         select(Paper)
         .where(Paper.paper_id == paper_id, Paper.owner_session_id.is_(None))
@@ -111,9 +118,12 @@ def get_paper(db: DbSession, paper_id: int) -> PaperDetail:
         .where(Citation.citing_paper_id == paper_id)
     ).all()
 
+    external = fetch_external_paper_metadata(paper, settings)
+
     base = _to_list_item(paper)
     return PaperDetail(
         **base.model_dump(),
         citing_papers=[RelatedPaperOut(paper_id=r[0], title=r[1]) for r in citing_rows],
         cited_papers=[RelatedPaperOut(paper_id=r[0], title=r[1]) for r in cited_rows],
+        external_metadata=ExternalMetadataOut(**external) if external else None,
     )

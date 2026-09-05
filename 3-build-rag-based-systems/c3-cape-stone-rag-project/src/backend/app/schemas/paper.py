@@ -37,6 +37,21 @@ class RelatedPaperOut(BaseModel):
     title: str
 
 
+class ExternalMetadataOut(BaseModel):
+    """Live enrichment from app/services/integrations/mcp_client.py. Only present when
+    MCP_SERVER_URL is configured and the lookup succeeds; otherwise omitted entirely
+    rather than sent with null fields, so the frontend can treat its absence as "not
+    available" without inspecting individual fields.
+    """
+
+    source: str = "semantic_scholar"
+    semantic_scholar_id: str | None = None
+    citation_count: int | None = None
+    reference_count: int | None = None
+    url: str | None = None
+
+
 class PaperDetail(PaperListItem):
     citing_papers: list[RelatedPaperOut] = []
     cited_papers: list[RelatedPaperOut] = []
+    external_metadata: ExternalMetadataOut | None = None

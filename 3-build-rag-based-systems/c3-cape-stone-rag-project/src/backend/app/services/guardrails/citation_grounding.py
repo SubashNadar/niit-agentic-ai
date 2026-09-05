@@ -3,14 +3,24 @@
 STRATEGY.md calls for "a lightweight entailment check (NLI model or a fast LLM-judge
 call: 'does this source text support this claim?')". This module now implements that
 for real: when `settings.has_azure_openai`, every citation batch is judged in a single
-fast, temperature-0 chat completion against the project's existing chat deployment (no
-separate NLI model/dependency needed — Azure OpenAI is already the project's one AI
-resource, per CLAUDE.md's "one resource/two deployments" stack decision). Any failure —
-missing config, timeout, malformed response — falls back to the original MVP substitute:
+fast chat completion against the project's existing chat deployment (no separate NLI
+model/dependency needed — Azure OpenAI is already the project's one AI resource, per
+CLAUDE.md's "one resource/two deployments" stack decision). Any failure — missing
+config, timeout, malformed response — falls back to the original MVP substitute:
 fuzzy/substring token-overlap between the claim and its cited source chunk text. Per
 constitution.md Principle II, the guardrail MUST run unconditionally on every request;
 falling back to the deterministic overlap check (rather than skipping verification
 outright) is what satisfies that even when the LLM-judge call is unavailable.
+
+No `temperature` override on the completion call: newer reasoning-style chat
+deployments (verified live against one during app/eval/harness.py's cross-paper
+reasoning judge, which hit the identical pattern) reject any value but the model's
+default (typically 1) with a 400 `unsupported_value` error — a fixed `temperature=0`,
+this module's original approach, would have silently degraded this guardrail to its
+offline fallback on *every* call against such a deployment, never actually running the
+real judge despite `settings.has_azure_openai` being true. Slight run-to-run judgment
+variance is an acceptable tradeoff for a guardrail whose failure mode is an honest
+fallback, not silence.
 """
 
 import json
@@ -69,7 +79,6 @@ def _llm_judge_verdicts(citations: list[CitationDraft], settings: Settings) -> l
     response = client.chat.completions.create(
         model=settings.azure_openai_chat_deployment,
         max_completion_tokens=1024,
-        temperature=0,
         response_format={"type": "json_object"},
         messages=[
             {"role": "system", "content": _JUDGE_SYSTEM_PROMPT},

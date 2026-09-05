@@ -55,9 +55,12 @@ uploads router and genuinely parses/chunks/embeds a user-uploaded PDF end to end
 `ingestion` profile), with an automatic fallback to PyMuPDF/pdfplumber on any GROBID
 failure — same dual-path shape as the reranker/citation-grounding below. Unwired equation
 extraction (Nougat) remains Phase 2, documented in `grobid_client.py`.
-`app/services/integrations/mcp_client.py` is a real module with a real signature that raises
-`NotImplementedError` pointing at the relevant STRATEGY.md section — not wired into any
-route yet. Retrieval reranking (`app/services/retrieval/reranker.py`) and citation-grounding
+`app/services/integrations/mcp_client.py` is a real, dual-path integration too: it calls
+Semantic Scholar's public Graph API for citation-graph lookups (not a real MCP-protocol
+server — none is deployed in this repo's infra) when `MCP_SERVER_URL` is configured,
+offline-safe (`None`, never raises) otherwise, and is wired into
+`GET /api/v1/papers/{paper_id}`'s optional `external_metadata` field. Retrieval reranking
+(`app/services/retrieval/reranker.py`) and citation-grounding
 (`app/services/guardrails/citation_grounding.py`) are both real, dual-path implementations:
 model-backed (Cohere rerank / Azure OpenAI LLM-judge entailment) when the relevant API keys
 are configured, deterministic offline scorer/token-overlap otherwise — never a hard

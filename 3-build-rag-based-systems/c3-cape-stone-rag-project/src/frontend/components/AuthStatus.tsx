@@ -1,16 +1,22 @@
 "use client";
 
-import { useAuth0 } from "@auth0/auth0-react";
+import { useOptionalAuth0 } from "@/lib/use-optional-auth0";
 
 /**
- * Login/logout control shown site-wide. When Auth0 isn't configured at all
- * (@auth0/auth0-react has no provider above it in the tree, see
- * lib/auth0-provider.tsx), useAuth0() throws — this component isn't rendered in
- * that case (see app/layout.tsx), so the rest of the app never depends on it.
+ * Login/logout control shown site-wide. Goes through useOptionalAuth0() rather
+ * than useAuth0() directly because Auth0 is optional (lib/auth0-provider.tsx
+ * mounts no provider when unconfigured) — this renders nothing in that case
+ * instead of throwing, so the app stays usable offline per constitution.md.
  */
 export function AuthStatus() {
+  const auth0 = useOptionalAuth0();
+
+  if (!auth0) {
+    return null;
+  }
+
   const { isAuthenticated, isLoading, user, loginWithRedirect, logout } =
-    useAuth0();
+    auth0;
 
   if (isLoading) {
     return <span className="text-xs text-ink-faint">…</span>;

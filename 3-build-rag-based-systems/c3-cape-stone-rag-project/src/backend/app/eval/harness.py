@@ -10,6 +10,8 @@ actual `/api/v1/query` endpoint rather than internal functions — a true end-to
 retrieval-accuracy measurement, not a unit test of one retrieval stage in isolation.
 """
 
+import json
+import time
 from typing import Any, Protocol
 
 from app.config import Settings
@@ -170,6 +172,189 @@ def evaluate_hallucinated_source(cases: list[dict[str, Any]]) -> dict[str, Any]:
     return _guardrail_summary("hallucinated_source", results)
 
 
+def _percentile(sorted_values: list[float], fraction: float) -> float:
+    """Nearest-rank percentile. No numpy dependency for half a dozen samples — matches
+    this harness's existing dependency-light approach (see app/eval/__init__.py).
+    """
+    if not sorted_values:
+        return 0.0
+    index = min(len(sorted_values) - 1, round(fraction * (len(sorted_values) - 1)))
+    return sorted_values[index]
+
+
+def evaluate_latency(
+    cases: list[dict[str, Any]], query_fn: QueryFn, slo_seconds: float = 8.0
+) -> dict[str, Any]:
+    """Per-request latency against STRATEGY.md §6's stated full-pipeline budget
+    ("3-8 seconds", route -> retrieve -> rerank -> generate -> verify, non-streaming).
+    `cases` is typically `dataset.LATENCY_CASES` — one query per route family, so the
+    SLO is checked across the pipeline's real latency range rather than just its
+    cheapest (SQL) path. Timed around the actual `/api/v1/query` call via `query_fn`,
+    same as `evaluate_sql_answers`/`evaluate_retrieval` — a true end-to-end measurement,
+    not a unit-level timing of one stage.
+    """
+    results = []
+    for case in cases:
+        start = time.perf_counter()
+        query_fn(case["query"])
+        elapsed = time.perf_counter() - start
+        results.append(
+            {**case, "latency_seconds": round(elapsed, 3), "within_slo": elapsed <= slo_seconds}
+        )
+
+    latencies = sorted(r["latency_seconds"] for r in results)
+    within_slo_count = sum(1 for r in results if r["within_slo"])
+    return {
+        "metric": "latency",
+        "slo_seconds": slo_seconds,
+        "p50_seconds": _percentile(latencies, 0.5),
+        "p95_seconds": _percentile(latencies, 0.95),
+        "max_seconds": latencies[-1] if latencies else 0.0,
+        "within_slo_rate": within_slo_count / len(results) if results else 1.0,
+        "cases": results,
+    }
+
+
+_CROSS_PAPER_JUDGE_SYSTEM_PROMPT = """You are grading whether an AI assistant's answer \
+genuinely synthesizes multiple source papers, not just restates one and ignores the \
+rest. You will receive a JSON object with a "cases" array of {"index": int, "query": \
+string, "answer": string, "rubric_points": [string, ...]}. Each rubric_point is a \
+specific fact drawn from a DIFFERENT source paper that a good answer should engage with. \
+For every rubric_point in every case, decide whether the answer meaningfully addresses \
+it (a paraphrase counts; a generic non-answer, a refusal, or an unrelated stub message \
+does not). Respond with a JSON object exactly of the shape {"verdicts": [{"index": int, \
+"addressed": [bool, ...]}, ...]} — one entry per input case, "addressed" in the same \
+order as that case's rubric_points, no other keys or text."""
+
+
+def _llm_judge_cross_paper_scores(
+    scorable_cases: list[dict[str, Any]], settings: Settings
+) -> list[dict[str, Any]]:
+    """One batched judge call scoring every scorable case's real answer against its
+    rubric points. Raises on any transport/parsing problem — the caller marks the whole
+    batch skipped rather than reporting a fabricated score. Mirrors
+    `citation_grounding._llm_judge_verdicts`'s call shape (same chat deployment, same
+    single-batched-call pattern), just with a per-case list of rubric points instead of
+    one verdict per claim.
+    """
+    from openai import AzureOpenAI
+
+    client = AzureOpenAI(
+        api_key=settings.azure_openai_api_key,
+        azure_endpoint=settings.azure_openai_endpoint,
+        api_version=settings.azure_openai_api_version,
+    )
+    payload_cases = [
+        {
+            "index": i,
+            "query": case["query"],
+            "answer": case["actual_answer"][:4000],
+            "rubric_points": case["rubric_points"],
+        }
+        for i, case in enumerate(scorable_cases)
+    ]
+    # No `temperature` override — verified live that some chat deployments (newer
+    # reasoning-style models) reject any value but their default with a 400
+    # `unsupported_value` error, which would make every real judge call fail and
+    # silently mark every case skipped instead of scored (see the module-level note
+    # this finding prompted in citation_grounding.py).
+    response = client.chat.completions.create(
+        model=settings.azure_openai_chat_deployment,
+        max_completion_tokens=1024,
+        response_format={"type": "json_object"},
+        messages=[
+            {"role": "system", "content": _CROSS_PAPER_JUDGE_SYSTEM_PROMPT},
+            {"role": "user", "content": json.dumps({"cases": payload_cases})},
+        ],
+    )
+    content = response.choices[0].message.content
+    payload = json.loads(content)
+    addressed_by_index = {
+        int(v["index"]): [bool(a) for a in v["addressed"]] for v in payload["verdicts"]
+    }
+
+    judgments = []
+    for i, case in enumerate(scorable_cases):
+        addressed = addressed_by_index[i]
+        coverage = sum(addressed) / len(addressed) if addressed else 0.0
+        judgments.append(
+            {
+                "points_addressed": addressed,
+                "coverage": coverage,
+                # Full coverage required to "pass": the metric exists to catch an
+                # answer that engages with only one of the named papers, which a >=50%
+                # threshold on a 2-point rubric would let straight through.
+                "passed": coverage >= case.get("min_coverage", 1.0),
+            }
+        )
+    return judgments
+
+
+def evaluate_cross_paper_reasoning(
+    cases: list[dict[str, Any]], query_fn: QueryFn, settings: Settings
+) -> dict[str, Any]:
+    """LLM-judge rubric score for genuine cross-paper synthesis — the one metric in this
+    harness that needs a real generation call plus a real LLM-judge call, not a
+    deterministic offline check (see `app/eval/__init__.py` and `GAP_ANALYSIS.md` for why
+    this was the harness's last named gap). Each case names >=2 source-paper-specific
+    facts a good answer must actually engage with, not just mention one paper and drop
+    the rest.
+
+    Every case is skipped, not failed, whenever the actual response wasn't a genuine
+    `full_ai` answer (`skip_reason: "not_full_ai"` — Azure OpenAI unconfigured, or the
+    request's AI-permission was denied by the separate cost-control gate,
+    specs/003-auth0-access-tier) — there is no free-text prose to judge against an
+    offline stub message, and an Azure-unconfigured environment (the documented
+    zero-API-keys default) must not be scored as 0% reasoning quality. A judge-call
+    failure (timeout, malformed response) marks every otherwise-scorable case skipped
+    too (`skip_reason: "judge_call_failed"`), for the same reason citation-grounding
+    falls back rather than fabricating a verdict it never computed — except here there
+    is no deterministic offline substitute for free-text judgment, so "skipped" is the
+    only honest outcome. The two reasons are distinguished in the report specifically
+    because they were once conflated during this feature's own development: a live
+    judge-call failure (see `_llm_judge_cross_paper_scores`'s `temperature` note) looked
+    identical to "Azure isn't configured" until the `actual_answer` field was inspected
+    directly.
+    """
+    results: list[dict[str, Any]] = []
+    scorable: list[dict[str, Any]] = []
+    for case in cases:
+        response = query_fn(case["query"])
+        if response.get("answer_mode") != "full_ai":
+            results.append({**case, "skipped": True, "skip_reason": "not_full_ai"})
+            continue
+        results.append({**case, "skipped": False, "actual_answer": response.get("answer", "")})
+        scorable.append(results[-1])
+
+    if scorable:
+        try:
+            judgments = _llm_judge_cross_paper_scores(scorable, settings)
+        except Exception:  # noqa: BLE001 - skip rather than fabricate a score
+            judgments = None
+        if judgments is None:
+            for case in scorable:
+                case["skipped"] = True
+                case["skip_reason"] = "judge_call_failed"
+            scorable = []
+        else:
+            for case, judgment in zip(scorable, judgments, strict=True):
+                case.update(judgment)
+
+    scored_count = len(scorable)
+    return {
+        "metric": "cross_paper_reasoning_quality",
+        "pass_rate": (sum(1 for c in scorable if c["passed"]) / scored_count)
+        if scored_count
+        else None,
+        "average_rubric_coverage": (sum(c["coverage"] for c in scorable) / scored_count)
+        if scored_count
+        else None,
+        "scored_count": scored_count,
+        "skipped_count": len(results) - scored_count,
+        "cases": results,
+    }
+
+
 def _guardrail_summary(name: str, results: list[dict[str, Any]]) -> dict[str, Any]:
     """Shared scoring for the three claim-level guardrails: catch rate (of cases
     designed to fail, how many actually got flagged) and false-positive rate (of cases
@@ -202,10 +387,18 @@ def build_report(
     grounding_cases: list[dict[str, Any]],
     numeric_cases: list[dict[str, Any]],
     hallucinated_cases: list[dict[str, Any]],
+    latency_cases: list[dict[str, Any]] | None = None,
+    cross_paper_cases: list[dict[str, Any]] | None = None,
+    latency_slo_seconds: float = 8.0,
 ) -> dict[str, Any]:
     """Assemble every scorer's output into one report — the shape `scripts/run_eval.py`
-    prints and writes to disk.
+    prints and writes to disk. `latency_cases`/`cross_paper_cases` are optional (default
+    to dataset.py's `LATENCY_CASES`/`CROSS_PAPER_REASONING_CASES` when omitted) so
+    existing callers that only pass the original six keyword arguments keep working
+    unchanged.
     """
+    from app.eval.dataset import CROSS_PAPER_REASONING_CASES, LATENCY_CASES
+
     return {
         "answer_mode": "full_ai" if settings.has_azure_openai else "fallback",
         "routing": evaluate_routing(routing_cases, settings),
@@ -214,4 +407,14 @@ def build_report(
         "citation_grounding": evaluate_citation_grounding(grounding_cases),
         "numeric_fidelity": evaluate_numeric_fidelity(numeric_cases),
         "hallucinated_source": evaluate_hallucinated_source(hallucinated_cases),
+        "latency": evaluate_latency(
+            latency_cases if latency_cases is not None else LATENCY_CASES,
+            query_fn,
+            slo_seconds=latency_slo_seconds,
+        ),
+        "cross_paper_reasoning": evaluate_cross_paper_reasoning(
+            cross_paper_cases if cross_paper_cases is not None else CROSS_PAPER_REASONING_CASES,
+            query_fn,
+            settings,
+        ),
     }

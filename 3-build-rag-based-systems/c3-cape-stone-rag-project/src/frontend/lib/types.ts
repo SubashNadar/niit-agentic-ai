@@ -72,10 +72,24 @@ export interface Paper {
   keywords: string[];
 }
 
+/**
+ * Live enrichment from app/services/integrations/mcp_client.py (Semantic Scholar).
+ * Only present when the backend's MCP_SERVER_URL is configured and the lookup
+ * succeeded; absent (not null-filled) otherwise.
+ */
+export interface ExternalMetadata {
+  source: string;
+  semantic_scholar_id: string | null;
+  citation_count: number | null;
+  reference_count: number | null;
+  url: string | null;
+}
+
 /** GET /api/v1/papers/{paper_id} extends Paper with citation graph titles. */
 export interface PaperDetail extends Paper {
   citing_papers: string[];
   cited_papers: string[];
+  external_metadata: ExternalMetadata | null;
 }
 
 export interface PaperListResponse {

@@ -195,3 +195,53 @@ HALLUCINATED_SOURCE_CASES = [
         "should_pass": False,
     },
 ]
+
+# --- Latency cases ------------------------------------------------------------------
+# One query per route family (SQL is deterministic/fast, RAG and HYBRID both invoke
+# retrieval + generation) so the SLO is checked across the pipeline's actual latency
+# range, not just its cheapest path. Reuses queries already labeled above rather than
+# inventing a fourth case list to keep in sync.
+
+LATENCY_CASES = [
+    {"query": "How many papers are in the corpus?", "route_family": "SQL"},
+    {"query": "Explain how flash attention improves memory efficiency", "route_family": "RAG"},
+    {"query": "Compare methods published in 2022", "route_family": "HYBRID"},
+]
+
+# --- Cross-paper reasoning quality cases ---------------------------------------------
+# Each query has no honest answer from a single paper's abstract alone — `rubric_points`
+# names one distinguishing fact per source paper a genuinely synthesized answer must
+# engage with (not just restate one paper and ignore the other). Needs a real generation
+# call (see `evaluate_cross_paper_reasoning`'s docstring in harness.py for why this is
+# the one eval metric that can't be a deterministic offline check) and a real LLM-judge
+# call to score the resulting free text — both skipped, not failed, when Azure OpenAI
+# isn't configured or the request didn't actually get a `full_ai` answer.
+
+CROSS_PAPER_REASONING_CASES = [
+    {
+        "query": (
+            "Compare how FlashAttention and the linear-attention paper each reduce the "
+            "memory cost of self-attention."
+        ),
+        "rubric_points": [
+            "FlashAttention reduces memory cost via an IO-aware/tiling technique that "
+            "avoids materializing the full attention matrix",
+            "The linear-attention paper (Transformers are RNNs) reduces the cost via a "
+            "kernel feature-map approximation that makes attention linear rather than "
+            "quadratic in sequence length",
+        ],
+    },
+    {
+        "query": (
+            "What do BERT and the original Transformer paper share in their use of "
+            "self-attention, and how does BERT's use of it differ?"
+        ),
+        "rubric_points": [
+            "The original Transformer (Attention Is All You Need) introduced an "
+            "encoder-decoder architecture based solely on attention, without "
+            "recurrence or convolution",
+            "BERT uses a bidirectional encoder that jointly conditions on both left "
+            "and right context, unlike an autoregressive decoder",
+        ],
+    },
+]

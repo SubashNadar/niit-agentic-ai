@@ -104,6 +104,26 @@ export default function PaperDetailPage() {
                   </span>
                 </>
               )}
+              {paper.external_metadata?.citation_count != null && (
+                <>
+                  <span>&middot;</span>
+                  <span>
+                    {paper.external_metadata.url ? (
+                      <a
+                        href={paper.external_metadata.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-accent hover:opacity-80"
+                      >
+                        {paper.external_metadata.citation_count} citations on
+                        Semantic Scholar
+                      </a>
+                    ) : (
+                      `${paper.external_metadata.citation_count} citations on Semantic Scholar`
+                    )}
+                  </span>
+                </>
+              )}
             </div>
             {paper.authors.length > 0 && (
               <p className="text-sm text-ink-soft">
