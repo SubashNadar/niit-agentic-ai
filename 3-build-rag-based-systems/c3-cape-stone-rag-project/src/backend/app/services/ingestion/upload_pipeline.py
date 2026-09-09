@@ -66,9 +66,9 @@ def process_upload(paper_id: int, pdf_path: str, settings: Settings) -> None:
                 return
 
             chunks = chunk_document(pages, tables=[])
-            first_page_text = pages[0]["text"].strip()
-            if first_page_text:
-                paper.title = first_page_text.splitlines()[0][:500]
+            extracted_title = _extract_title_from_text(pages[0]["text"])
+            if extracted_title:
+                paper.title = extracted_title
 
         try:
             tables = extract_tables(pdf_path)
@@ -101,6 +101,24 @@ def process_upload(paper_id: int, pdf_path: str, settings: Settings) -> None:
     finally:
         db.close()
         _cleanup(pdf_path)
+
+
+def _extract_title_from_text(page_text: str) -> str | None:
+    """Picks the first line of page-1 text that plausibly looks like a title, skipping
+    page-number/journal-header artifacts (e.g. a lone "1" or "IEEE" line) that PyMuPDF's
+    flat text extraction places before the actual title on many academic PDFs. A page
+    number is purely digits; a running header/journal name is typically a single word
+    with no spaces — both are far shorter than a real paper title. Falls back to the
+    filename-based title already set on upload (uploads.py) when no line qualifies.
+    """
+    for line in page_text.splitlines():
+        candidate = line.strip()
+        if len(candidate) < 8 or " " not in candidate:
+            continue
+        if candidate.replace(" ", "").isdigit():
+            continue
+        return candidate[:500]
+    return None
 
 
 def _parse_via_grobid(paper_id: int, pdf_path: str, settings: Settings) -> dict | None:
