@@ -8,6 +8,7 @@ iteration is enough to abort generation and never burn further LLM tokens on an
 abandoned request.
 """
 
+import time
 from collections.abc import Iterator
 
 from sqlalchemy import select
@@ -17,10 +18,14 @@ from app.config import Settings, scoped_settings
 from app.db.models.escalation import Escalation
 from app.db.models.paper import Paper, UploadStatus
 from app.schemas.query import AnswerMode, ConversationMessage
+from app.services.analytics.query_logging import record_query_log
 from app.services.generation.llm_client import generate_tokens
+from app.services.generation.skill_resolution import resolve_skill_instructions
 from app.services.generation.synthesizer import build_citation_drafts
 from app.services.generation.token_estimate import estimate_tokens
+from app.services.guardrails.guard_resolution import resolve_enabled_guards
 from app.services.guardrails.pipeline import filter_relevant_chunks, run_post_generation_guardrails
+from app.services.integrations.jira_client import create_jira_issue
 from app.services.integrations.notifications import notify_escalation
 from app.services.retrieval.embeddings import embed_text
 from app.services.retrieval.reranker import rerank_chunks
@@ -86,6 +91,7 @@ def _create_escalation(
     db.add(escalation)
     db.commit()
     notify_escalation(escalation, settings)
+    create_jira_issue(escalation, settings)
 
 
 def build_contextual_query(query: str, conversation: list[ConversationMessage]) -> str:
@@ -113,7 +119,12 @@ def stream_query(
     ai_permission: bool = False,
     owner_session_id: str | None = None,
     conversation: list[ConversationMessage] | None = None,
+    owner_id: str | None = None,
+    skill_ids: list[str] | None = None,
+    guard_ids: list[str] | None = None,
+    explicit_paper_ids: list[int] | None = None,
 ) -> Iterator[str]:
+    request_start = time.perf_counter()
     # specs/003-auth0-access-tier, research.md item 1: a single, request-scoped
     # settings clone gates every Azure-OpenAI-backed call below via the existing
     # settings.has_azure_openai branches in route_query/embed_text/generate_tokens —
@@ -148,6 +159,14 @@ def stream_query(
         )
         for word in clarify_text.split(" "):
             yield to_sse_line("token", TokenEvent(text=word + " "))
+        record_query_log(
+            db,
+            owner_id=owner_id,
+            query_text=query,
+            route=decision.route,
+            confidence=decision.confidence,
+            latency_ms=int((time.perf_counter() - request_start) * 1000),
+        )
         yield to_sse_line(
             "done",
             DoneEvent(
@@ -174,6 +193,15 @@ def stream_query(
         # SQL answers are exact metadata lookups, not chunk-grounded claims — no
         # citation_verified/guardrail_flag events to emit, confidence stays at the
         # router's confidence for this deterministic path.
+        record_query_log(
+            db,
+            owner_id=owner_id,
+            query_text=query,
+            route=decision.route,
+            confidence=decision.confidence,
+            latency_ms=int((time.perf_counter() - request_start) * 1000),
+            retrieved_count=len(source_papers),
+        )
         yield to_sse_line(
             "done",
             DoneEvent(
@@ -187,7 +215,10 @@ def stream_query(
     # RAG or HYBRID: hybrid dense+sparse retrieval, optionally constrained to a
     # SQL-derived candidate paper set for HYBRID (STRATEGY §4 Stage 3).
     paper_ids: list[int] | None = None
-    if decision.route == "HYBRID":
+    if explicit_paper_ids:
+        # Explicit knowledge-scope selection wins over the automatic heuristics below.
+        paper_ids = explicit_paper_ids
+    elif decision.route == "HYBRID":
         paper_ids = candidate_paper_ids(
             db,
             decision.entities.years,
@@ -230,9 +261,10 @@ def stream_query(
     ]
     yield to_sse_line("sources_retrieved", SourcesRetrievedEvent(sources=sources))
 
+    skill_instructions = resolve_skill_instructions(db, owner_id, skill_ids or [])
     answer_parts: list[str] = []
     for token_text in generate_tokens(
-        contextual_query, [c.content for c in filtered_chunks], eff_settings
+        contextual_query, [c.content for c in filtered_chunks], eff_settings, skill_instructions
     ):
         answer_parts.append(token_text)
         yield to_sse_line("token", TokenEvent(text=token_text))
@@ -240,8 +272,9 @@ def stream_query(
 
     citation_drafts = build_citation_drafts(filtered_chunks)
     retrieved_paper_ids = {c.paper_id for c in filtered_chunks}
+    enabled_guards = resolve_enabled_guards(db, owner_id, guard_ids or [])
     verified_citations, pipeline_result = run_post_generation_guardrails(
-        answer, citation_drafts, retrieved_paper_ids, decision.route, eff_settings
+        answer, citation_drafts, retrieved_paper_ids, decision.route, eff_settings, enabled_guards
     )
     for citation in verified_citations:
         if citation.status.value == "confirmed":
@@ -274,11 +307,23 @@ def stream_query(
         + sum(estimate_tokens(c.content) for c in filtered_chunks)
         + estimate_tokens(answer)
     )
+    record_query_log(
+        db,
+        owner_id=owner_id,
+        query_text=query,
+        route=decision.route,
+        confidence=pipeline_result.final_confidence,
+        latency_ms=int((time.perf_counter() - request_start) * 1000),
+        retrieved_count=len(filtered_chunks),
+        context_tokens=context_tokens,
+        guardrail_results=pipeline_result.results,
+    )
     yield to_sse_line(
         "done",
         DoneEvent(
             final_confidence=pipeline_result.final_confidence,
             answer_mode=answer_mode,
             context_tokens=context_tokens,
+            guardrails=pipeline_result.results,
         ),
     )

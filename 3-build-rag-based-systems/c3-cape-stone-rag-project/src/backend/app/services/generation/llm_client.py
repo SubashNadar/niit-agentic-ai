@@ -87,6 +87,22 @@ def _stub_tokens(query: str, context_chunks: list[str]) -> Iterator[str]:
         yield " ".join(words[i : i + 4]) + " "
 
 
+def _apply_skill_instructions(system_prompt: str, skill_instructions: list[str]) -> str:
+    """specs/004-graphite-workspace-redesign: a chat's attached Skills' instructions are
+    appended to the base system prompt, most-recently-attached last. Only affects the
+    real Azure OpenAI path — the offline stub below never consults the system prompt at
+    all (it deterministically echoes retrieved context), so there is nothing honest to
+    "apply" an instruction to when Azure OpenAI isn't configured.
+    """
+    if not skill_instructions:
+        return system_prompt
+    extra = "\n\n".join(
+        f"Additional instruction from an attached Skill: {instruction}"
+        for instruction in skill_instructions
+    )
+    return f"{system_prompt}\n\n{extra}"
+
+
 def _create_stream(client: Any, settings: Settings, system_prompt: str, context: str, query: str):
     messages = [
         {"role": "system", "content": system_prompt},
@@ -111,7 +127,10 @@ def _create_stream(client: Any, settings: Settings, system_prompt: str, context:
 
 
 def _azure_openai_tokens(
-    query: str, context_chunks: list[str], settings: Settings
+    query: str,
+    context_chunks: list[str],
+    settings: Settings,
+    skill_instructions: list[str],
 ) -> Iterator[str]:
     from openai import AzureOpenAI
 
@@ -122,6 +141,7 @@ def _azure_openai_tokens(
     )
     context = "\n\n".join(f"[chunk {i}] {c}" for i, c in enumerate(context_chunks))
     system_prompt = observability.get_prompt(settings, _SYSTEM_PROMPT_NAME, _SYSTEM_PROMPT)
+    system_prompt = _apply_skill_instructions(system_prompt, skill_instructions)
     try:
         with observability.generation_span(
             settings,
@@ -151,11 +171,18 @@ def _azure_openai_tokens(
         yield from _stub_tokens(query, context_chunks)
 
 
-def generate_tokens(query: str, context_chunks: list[str], settings: Settings) -> Iterator[str]:
+def generate_tokens(
+    query: str,
+    context_chunks: list[str],
+    settings: Settings,
+    skill_instructions: list[str] | None = None,
+) -> Iterator[str]:
     """Yield answer text incrementally. Real Azure OpenAI streaming when
-    `settings.has_azure_openai`, otherwise the offline stub.
+    `settings.has_azure_openai`, otherwise the offline stub. `skill_instructions`
+    (specs/004-graphite-workspace-redesign) are attached-Skill instructions applied to
+    the real generation path only — see `_apply_skill_instructions`.
     """
     if settings.has_azure_openai:
-        yield from _azure_openai_tokens(query, context_chunks, settings)
+        yield from _azure_openai_tokens(query, context_chunks, settings, skill_instructions or [])
     else:
         yield from _stub_tokens(query, context_chunks)

@@ -65,10 +65,10 @@ export default function PaperDetailPage() {
       {error && (
         <div
           role="alert"
-          className="border-2 border-bad bg-bad-soft p-4 text-sm text-bad"
+          className="rounded-xl border border-bad bg-bad-soft p-4 text-sm text-bad"
         >
           <p className="font-medium">Couldn&apos;t load this paper</p>
-          <p className="mt-1 text-bad">{error}</p>
+          <p className="mt-1">{error}</p>
         </div>
       )}
 
@@ -81,7 +81,7 @@ export default function PaperDetailPage() {
       {!error && !loading && paper && (
         <article className="flex flex-col gap-6">
           <header className="flex flex-col gap-2">
-            <h1 className="font-[family-name:var(--font-display)] text-3xl font-black italic tracking-tight text-ink sm:text-4xl">
+            <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold tracking-tight text-ink sm:text-4xl">
               {paper.title}
             </h1>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-soft">
@@ -141,7 +141,7 @@ export default function PaperDetailPage() {
               {paper.keywords.map((kw) => (
                 <span
                   key={kw}
-                  className="border border-ink px-3 py-1 font-[family-name:var(--font-mono)] text-xs font-medium uppercase tracking-wide text-ink-soft"
+                  className="rounded-full border border-border bg-surface-2 px-3 py-1 font-[family-name:var(--font-mono)] text-xs text-ink-soft"
                 >
                   {kw}
                 </span>
@@ -149,7 +149,7 @@ export default function PaperDetailPage() {
             </div>
           )}
 
-          <section className="border-l-4 border-ink bg-surface p-5">
+          <section className="rounded-xl border border-border bg-surface p-5">
             <h2 className="mb-2 font-[family-name:var(--font-mono)] text-xs font-bold uppercase tracking-widest text-ink-faint">
               Abstract
             </h2>
@@ -159,7 +159,7 @@ export default function PaperDetailPage() {
           </section>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <section className="rounded-none border-2 border-ink bg-surface p-4">
+            <section className="rounded-xl border border-border bg-surface p-4">
               <h2 className="mb-2 font-[family-name:var(--font-mono)] text-xs font-bold uppercase tracking-widest text-ink-faint">
                 Cites
               </h2>
@@ -175,7 +175,7 @@ export default function PaperDetailPage() {
                 </p>
               )}
             </section>
-            <section className="rounded-none border-2 border-ink bg-surface p-4">
+            <section className="rounded-xl border border-border bg-surface p-4">
               <h2 className="mb-2 font-[family-name:var(--font-mono)] text-xs font-bold uppercase tracking-widest text-ink-faint">
                 Cited by
               </h2>

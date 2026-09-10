@@ -96,7 +96,7 @@ export function PipelineTraceFeed({
           </span>
         </button>
       )}
-      <div className={showFull ? "flex flex-col border-l-2 border-ink/30 pl-3.5" : "hidden"}>
+      <div className={showFull ? "flex flex-col border-l border-border-strong pl-3.5" : "hidden"}>
         {entries.map((entry, i) => {
           const isLast = i === entries.length - 1;
           const isActive = isLast && !settled;

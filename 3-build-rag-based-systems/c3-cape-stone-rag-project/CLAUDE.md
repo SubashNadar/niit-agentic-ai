@@ -21,14 +21,20 @@ with citation-grounding guardrails and human expert handoff.
 - `docs/requirements/sample_database_schema.sql` — the metadata schema + 6-paper seed
   dataset that the backend's SQLAlchemy models and `scripts/seed_dev_data.py` mirror
   exactly.
+- **[specs/004-graphite-workspace-redesign/](specs/004-graphite-workspace-redesign/)** —
+  the "Graphite" theme/workspace-shell redesign plus Skills/Guards/Usage, including the
+  constitution's Principle IX amendment (data-ownership gates fail closed).
 
 ## Repo layout
 
 ```
 src/backend/    FastAPI app (Python 3.12, uv) — models, routing, retrieval, guardrails,
                 SSE streaming. See app/services/ for the STRATEGY.md §1–§7 pipeline stages.
-src/frontend/   Next.js (App Router, TS, Tailwind) — chat UI + papers browser, consumes
-                the backend's SSE contract directly via fetch()+ReadableStream.
+src/frontend/   Next.js (App Router, TS, Tailwind) — "Graphite" theme, AppShell (topbar +
+                sidebar) wraps Ask/Papers/Skills/Guards/Usage/Settings/Overview, chat
+                screen has a resizable bottom dev-tools dock (Sources/Retrieval/Context/
+                Guards). Consumes the backend's SSE contract directly via
+                fetch()+ReadableStream.
 tests/backend/  pytest — DB-free unit tests always run; @pytest.mark.db integration tests
                 auto-skip unless DATABASE_URL is reachable (docker compose up -d postgres).
 tests/frontend/ Vitest + Testing Library + msw.
@@ -75,13 +81,25 @@ Celery/RQ workers are not built. Full table in `specs/001-researchhub-mvp/plan.m
 this environment); `schema_guardrail.py` enforces the response schema with plain Pydantic
 instead — re-attempt the real dependency if guardrails-ai's install story improves.
 
+`skills`/`guards`/`usage` routers (specs/004-graphite-workspace-redesign) are real, not
+stubs: Skills (user-authored generation instructions) and Guards (user-authored content
+rules, evaluated via `custom_guard.py`'s dual-path pattern alongside the four built-in
+guardrails) are both backed by real Postgres tables and CRUD endpoints; Usage aggregates
+real `papers`/`query_logs`/`escalations` data (this is also the point where `query_logs`
+— defined since the MVP but never written to — started actually being populated). Skills
+and Guards introduced this codebase's first real authentication requirement:
+`CurrentUser`/`resolve_current_user` in `app/dependencies.py` is fail-**closed** (401 on
+any unverifiable token), the deliberate inverse of `AiPermission`/`resolve_ai_permission`'s
+fail-open AI-cost gate — see constitution.md Principle IX before adding another
+"requires login" endpoint.
+
 ## Local dev
 
 ```bash
 docker compose up -d postgres
 cd src/backend && uv sync && uv run alembic upgrade head && uv run python scripts/seed_dev_data.py
 uv run uvicorn app.main:app --reload --port 8000        # http://localhost:8000/health
-uv run pytest                                             # 35 tests, DB-free + db-marked
+uv run pytest                                             # DB-free + db-marked tests
 
 cd src/frontend && npm install
 npm run dev                                                # http://localhost:3000, NEXT_PUBLIC_API_URL=http://localhost:8000

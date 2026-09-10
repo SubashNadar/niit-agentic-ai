@@ -38,6 +38,13 @@ which generation path produced the answer. This is the coordinated, versioned ch
 paragraph above anticipates — additive and optional-to-consume, so existing frontend code
 reading the prior fields is unaffected. No other field, and no route label, changes shape.
 
+**Amendment (v1.4.0, specs/004-graphite-workspace-redesign)**: `QueryResponse` gains a
+second additive field, `guardrails: list[GuardrailResult]` (mirrored in the SSE `done`
+event), carrying the pass/fail/detail outcome of every built-in guardrail plus every
+enabled user-created Guard (Principle IX) evaluated against that answer. Same shape of
+change as the `answer_mode` amendment above: additive, optional-to-consume, no existing
+field renamed or removed.
+
 ### IV. Phase-2 Stubs Are Loud, Never Silent No-Ops
 Any capability explicitly deferred to Phase 2 (GROBID structural parsing, SPECTER2
 embeddings, cross-encoder rerank, MCP client, ragas/langfuse eval, Celery/RQ workers —
@@ -102,6 +109,20 @@ from Langfuse's own LLM-judge evaluation templates as a second, competing defini
 fallback constant so an unreachable Langfuse host cannot break generation, matching the
 existing dual-path shape of the reranker (Principle IV) and citation-grounding guardrail.
 
+### IX. Data-Ownership Gates Fail Closed, Never Open
+*(Added v1.4.0, specs/004-graphite-workspace-redesign)* Any endpoint whose entire purpose
+is a specific user's private data (this feature's Skills, Guards, and their attachment/
+evaluation) MUST require genuine authentication and MUST reject every unverifiable
+request with `401` — missing token, malformed/expired/tampered token, wrong audience/
+issuer, or JWKS unreachable all resolve to "rejected," never to "proceed unscoped." This
+is the deliberate opposite of Principle VII, which governs a different gate (the
+AI-generation cost/permission check) for a different reason: a missing permission there
+degrades an answer's quality, not its privacy. A future feature MUST NOT conflate the
+two — gating AI cost fails open; gating private data fails closed. Ownership itself is
+still enforced the Principle VI way: as a mandatory query filter baked into every read/
+write, never a post-fetch filter, just keyed on the authenticated identity this principle
+establishes rather than on `X-Session-Id`.
+
 ## Technology & Scope Constraints
 
 - **Stack is locked**: FastAPI + SQLAlchemy 2.0 + Alembic + Postgres/pgvector on the
@@ -158,8 +179,8 @@ existing dual-path shape of the reranker (Principle IV) and citation-grounding g
   (Principle I), unconditional guardrail execution (Principle II), contract conformance
   (Principle III), loud Phase-2 stubs (Principle IV), confidence-gate integrity
   (Principle V), session-content isolation (Principle VI), fail-open AI-cost gating
-  (Principle VII), and observability-as-side-channel (Principle VIII) before approving a
-  merge — not just "does it run."
+  (Principle VII), observability-as-side-channel (Principle VIII), and fail-closed
+  data-ownership gating (Principle IX) before approving a merge — not just "does it run."
 
 ## Governance
 
@@ -198,5 +219,12 @@ silently introduced.
   Langfuse's own judge templates). Added Principle VIII (observability is a side-channel,
   never a gate — same optional/offline-safe pattern as Azure OpenAI). `ragas` remains a
   forbidden dependency.
+- **v1.4.0** (2026-09-09, `specs/004-graphite-workspace-redesign`): Genuine scope
+  change — the project gained its first per-user private data (Skills, user-created
+  Guards) and, with it, its first real authentication requirement. Added Principle IX
+  (data-ownership gates fail closed, never open — the deliberate opposite of Principle
+  VII's fail-open AI-cost gate, scoped to a different concern). Added a second additive
+  `guardrails` field to the query response contract (Principle III amendment), carrying
+  built-in-guardrail and user-Guard evaluation results together.
 
-**Version**: 1.3.0 | **Ratified**: 2026-08-28 | **Last Amended**: 2026-09-05
+**Version**: 1.4.0 | **Ratified**: 2026-08-28 | **Last Amended**: 2026-09-09

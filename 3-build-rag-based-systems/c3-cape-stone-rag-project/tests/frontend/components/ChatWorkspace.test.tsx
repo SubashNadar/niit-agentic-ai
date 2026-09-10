@@ -101,20 +101,24 @@ describe("ChatWorkspace", () => {
     });
   });
 
-  it("shows the pipeline inspector only after the toggle is clicked", async () => {
+  it("shows the dev tools dock only after the toggle is clicked", async () => {
     mockStreamingFetch();
     render(<ChatWorkspace />);
     submitQuery("Compare attention-efficiency approaches.");
     await screen.findByTestId("pipeline-trace-feed");
 
-    expect(screen.queryByTestId("pipeline-inspector")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("dev-tools-dock")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /pipeline detail/i }));
+    fireEvent.click(screen.getByRole("button", { name: /dev tools/i }));
 
-    const inspector = await screen.findByTestId("pipeline-inspector");
+    const dock = await screen.findByTestId("dev-tools-dock");
     await waitFor(() => {
-      expect(inspector).toHaveTextContent("HYBRID");
-      expect(inspector).toHaveTextContent("Attention Is All You Need");
+      expect(dock).toHaveTextContent("Attention Is All You Need");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /^retrieval/i }));
+    await waitFor(() => {
+      expect(dock).toHaveTextContent("HYBRID");
     });
   });
 
@@ -128,9 +132,7 @@ describe("ChatWorkspace", () => {
     submitQuery("How does it scale with sequence length?");
     await waitFor(() => expect(screen.getAllByTestId("exchange")).toHaveLength(2));
 
-    // The thread renders the query wrapped in decorative curly quotes (an
-    // editorial pull-statement treatment), so match on the question text itself
-    // rather than the exact quoted string.
+    // Match on the question text itself rather than a specific bubble markup.
     const [firstExchange, secondExchange] = screen.getAllByTestId("exchange");
     expect(within(firstExchange).getByText(/What is self-attention\?/)).toBeInTheDocument();
     expect(

@@ -10,6 +10,7 @@ Event sequence emitted by POST /api/v1/query/stream, in order:
 
 from pydantic import BaseModel
 
+from app.schemas.guardrail import GuardrailResult
 from app.schemas.query import AnswerMode
 
 
@@ -51,6 +52,7 @@ class DoneEvent(BaseModel):
     final_confidence: float
     answer_mode: AnswerMode
     context_tokens: int
+    guardrails: list[GuardrailResult] = []
 
 
 def to_sse_line(event: str, data: BaseModel) -> str:

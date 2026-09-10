@@ -27,6 +27,10 @@ class QueryLog(Base):
     query_log_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
+    # specs/004-graphite-workspace-redesign: the Auth0 subject id when CurrentUser
+    # resolves one, NULL for anonymous/offline queries — mirrors Paper.owner_session_id's
+    # existing nullable pattern for the shared seeded corpus.
+    owner_id: Mapped[str | None] = mapped_column(Text)
     query_text: Mapped[str] = mapped_column(Text, nullable=False)
     route: Mapped[RouteType] = mapped_column(SAEnum(RouteType, name="route_type"))
     confidence: Mapped[float | None] = mapped_column(Float)

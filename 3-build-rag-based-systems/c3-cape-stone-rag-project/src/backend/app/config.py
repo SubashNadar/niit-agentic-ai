@@ -43,6 +43,22 @@ class Settings(BaseSettings):
     # to have app/services/integrations/notifications.py post there instead.
     slack_escalation_webhook_url: str | None = None
     notification_timeout_seconds: float = 3.0
+
+    # Jira issue creation on escalation — same optional shape as the Slack webhook above,
+    # a second STRATEGY.md §7 handoff channel rather than a replacement for it. Unset
+    # `JIRA_BASE_URL` (or any of the other three) means escalations are still created and
+    # queued, just without a ticket filed; set all four to have
+    # app/services/integrations/jira_client.py file one via the Jira Cloud REST API.
+    # JIRA_API_TOKEN pairs with JIRA_EMAIL over HTTP Basic Auth — Jira Cloud's documented
+    # scheme for personal API tokens (https://id.atlassian.com/manage-profile/security/api-tokens),
+    # not OAuth.
+    jira_base_url: str | None = None
+    jira_email: str | None = None
+    jira_api_token: str | None = None
+    jira_project_key: str | None = None
+    jira_issue_type: str = "Task"
+    jira_timeout_seconds: float = 5.0
+
     reranker_provider: str | None = None
     reranker_api_key: str | None = None
     reranker_model: str = "rerank-v3.5"
@@ -101,6 +117,12 @@ class Settings(BaseSettings):
     @property
     def has_slack_notifications(self) -> bool:
         return bool(self.slack_escalation_webhook_url)
+
+    @property
+    def has_jira(self) -> bool:
+        return bool(
+            self.jira_base_url and self.jira_email and self.jira_api_token and self.jira_project_key
+        )
 
     @property
     def has_grobid(self) -> bool:

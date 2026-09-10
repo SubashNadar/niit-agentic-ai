@@ -19,10 +19,12 @@ actually cares about is fully implemented; only the intermediate retry is skippe
 from app.config import Settings
 from app.core import observability
 from app.db.models.chunk import Chunk
+from app.db.models.guard import Guard, GuardBehavior
 from app.schemas.guardrail import GuardrailResult, PipelineResult
 from app.schemas.query import Citation
 from app.services.generation.synthesizer import CitationDraft
 from app.services.guardrails.citation_grounding import verify_citations
+from app.services.guardrails.custom_guard import evaluate_guards
 from app.services.guardrails.hallucinated_source import check_hallucinated_source
 from app.services.guardrails.numeric_fidelity import check_numeric_fidelity
 from app.services.guardrails.relevance_floor import apply_relevance_floor
@@ -41,6 +43,7 @@ def run_post_generation_guardrails(
     retrieved_paper_ids: set[int],
     route_used: str,
     settings: Settings | None = None,
+    guards: list[Guard] | None = None,
 ) -> tuple[list[Citation], PipelineResult]:
     verified_citations = verify_citations(citation_drafts, settings)
 
@@ -74,8 +77,24 @@ def run_post_generation_guardrails(
     }
     schema_result = validate_response_schema(candidate_response)
 
-    results = [schema_result, hallucinated_result, numeric_result, grounding_result]
-    escalate = any(not r.passed for r in (hallucinated_result, numeric_result, grounding_result))
+    # specs/004-graphite-workspace-redesign: user-created Guards evaluate in addition to
+    # (never instead of) the four built-in guardrails above. A failing "refuse" Guard
+    # escalates exactly like a failing built-in guardrail; a failing "warn" Guard is
+    # still reported in `results` (so the frontend can show it) but does not itself
+    # force escalation (constitution Principle IX's data belongs to Guard.behavior, not
+    # a hidden default).
+    guards = guards or []
+    guard_results = evaluate_guards(answer, guards, settings) if settings is not None else []
+    guard_refuse_failed = any(
+        not result.passed and guard.behavior == GuardBehavior.refuse
+        for guard, result in zip(guards, guard_results, strict=True)
+    )
+
+    results = [schema_result, hallucinated_result, numeric_result, grounding_result, *guard_results]
+    escalate = (
+        any(not r.passed for r in (hallucinated_result, numeric_result, grounding_result))
+        or guard_refuse_failed
+    )
 
     # Final confidence: 1.0 minus a penalty per failed guardrail, floored at 0.
     penalty = 0.25 * sum(1 for r in results if not r.passed)

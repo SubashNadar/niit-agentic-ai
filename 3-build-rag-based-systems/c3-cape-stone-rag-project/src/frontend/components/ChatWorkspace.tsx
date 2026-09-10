@@ -1,10 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Plus, RotateCcw, Send, SlidersHorizontal } from "lucide-react";
-import { ApiError, deleteUpload, listUploads, postQueryStream, uploadPaper } from "@/lib/api";
+import { RotateCcw, Send, SlidersHorizontal } from "lucide-react";
+import {
+  ApiError,
+  deleteUpload,
+  getGuards,
+  getPapers,
+  getSkills,
+  listUploads,
+  postQueryStream,
+  uploadPaper,
+} from "@/lib/api";
 import { useOptionalAuth0 } from "@/lib/use-optional-auth0";
 import { getSessionId } from "@/lib/session";
+import { setChatCount } from "@/lib/chat-activity";
 import {
   newExchange,
   type ArchivedSession,
@@ -12,11 +22,14 @@ import {
   type UploadItem,
 } from "@/lib/chat-session";
 import type { TraceEntry } from "./PipelineTraceFeed";
-import type { ConversationMessage } from "@/lib/types";
+import type { ConversationMessage, Guard, Paper, Skill } from "@/lib/types";
 import { ChatThread } from "./ChatThread";
 import { SessionRail } from "./SessionRail";
 import { ContextRing } from "./ContextRing";
-import { PipelineInspector } from "./PipelineInspector";
+import { DevToolsDock, type DockTab } from "./DevToolsDock";
+import { AttachTray, type ScopeDoc } from "./AttachTray";
+import { MentionMenu, mentionKey, type MentionGroup, type MentionItem } from "./MentionMenu";
+import { ArchivedSessionModal } from "./ArchivedSessionModal";
 
 /** The backend's `done` event reports `context_tokens` — an estimate (chars/4)
  * of the query + retrieved context + answer text each exchange actually used,
@@ -47,12 +60,79 @@ export function ChatWorkspace() {
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [archivedSessions, setArchivedSessions] = useState<ArchivedSession[]>([]);
   const [uploads, setUploads] = useState<UploadItem[]>([]);
-  const [showInspector, setShowInspector] = useState(false);
+  const [inspector, setInspector] = useState<{ exchangeId: string; tab: DockTab } | null>(null);
   const [sessionId] = useState(() => getSessionId());
+  const [attachedSkillIds, setAttachedSkillIds] = useState<string[]>([]);
+  const [attachedGuardIds, setAttachedGuardIds] = useState<string[]>([]);
+  const [viewingArchived, setViewingArchived] = useState<ArchivedSession | null>(null);
+  const [selectedPaperIds, setSelectedPaperIds] = useState<number[]>([]);
+  const [corpusPapers, setCorpusPapers] = useState<Paper[]>([]);
+  const [skills, setSkills] = useState<Skill[]>([]);
+  const [guards, setGuards] = useState<Guard[]>([]);
+  const [mention, setMention] = useState<{ start: number; query: string } | null>(null);
+  const [mentionHighlight, setMentionHighlight] = useState(0);
 
   const abortRef = useRef<AbortController | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const queryInputRef = useRef<HTMLInputElement>(null);
   const auth0 = useOptionalAuth0();
+  const isAuthenticated = Boolean(auth0?.isAuthenticated);
+
+  // FR-003 / research.md #4: the sidebar's live "Chats" count and the Overview page
+  // read this same device-local figure — one archived session, plus the current
+  // in-progress one if it has at least one exchange.
+  useEffect(() => {
+    setChatCount(archivedSessions.length + (exchanges.length > 0 ? 1 : 0));
+  }, [archivedSessions.length, exchanges.length]);
+
+  // Shared source lists for both the AttachTray (deliberate browse) and the
+  // inline "@" mention autocomplete (fast path) — fetched once here instead of
+  // separately per picker so the two stay in sync and never race each other's
+  // loading state.
+  useEffect(() => {
+    let cancelled = false;
+    getPapers({ page_size: 100 })
+      .then((res) => {
+        if (!cancelled) setCorpusPapers(res.items);
+      })
+      .catch(() => {
+        if (!cancelled) setCorpusPapers([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      if (!auth0?.isAuthenticated) {
+        return { skills: [], guards: [] };
+      }
+      try {
+        const token = await auth0.getAccessTokenSilently();
+        const [skillsRes, guardsRes] = await Promise.all([getSkills(token), getGuards(token)]);
+        return {
+          skills: skillsRes.items.filter((s) => s.enabled),
+          guards: guardsRes.items.filter((g) => g.enabled),
+        };
+      } catch {
+        return { skills: [], guards: [] };
+      }
+    }
+
+    load().then((result) => {
+      if (!cancelled) {
+        setSkills(result.skills);
+        setGuards(result.guards);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated]);
 
   // Load this browser session's existing uploads (if any) on mount — they outlive
   // conversation-thread handovers, so they may already exist from before this page
@@ -78,6 +158,12 @@ export function ChatWorkspace() {
 
   const lastExchange = exchanges[exchanges.length - 1] ?? null;
   const isStreaming = lastExchange?.status === "streaming";
+  // The dock inspects whichever exchange was last clicked via "Sources"/"Why this
+  // answer?" (any message, per FR-006), defaulting to the latest one the first time
+  // the dock is opened via the top-level "Dev tools" toggle.
+  const inspectedExchange = inspector
+    ? (exchanges.find((ex) => ex.id === inspector.exchangeId) ?? lastExchange)
+    : null;
   const tokensUsed = exchanges.reduce((sum, ex) => sum + (ex.contextTokens ?? 0), 0);
   const limitReached = tokensUsed >= MAX_CONTEXT_TOKENS_PER_SESSION;
   const contextPercent = Math.min(100, (tokensUsed / MAX_CONTEXT_TOKENS_PER_SESSION) * 100);
@@ -85,6 +171,119 @@ export function ChatWorkspace() {
   const totalSources = new Set(exchanges.flatMap((ex) => ex.sources.map((s) => s.paper_id)))
     .size;
   const activeUploadCount = uploads.filter((u) => u.status !== "failed").length;
+
+  const readyUploads = uploads.filter((u) => u.status === "ready");
+  const knowledgeDocs: ScopeDoc[] = [
+    ...corpusPapers.map((p) => ({ paper_id: p.paper_id, title: p.title, source: "corpus" as const })),
+    ...readyUploads.map((u) => ({
+      paper_id: Number(u.id),
+      title: u.fileName,
+      source: "upload" as const,
+    })),
+  ];
+
+  const mentionGroups: MentionGroup[] = mention
+    ? [
+        {
+          label: "Actions",
+          items:
+            mention.query.length === 0
+              ? [{ kind: "upload", id: "upload", label: "Add files" }]
+              : [],
+        },
+        {
+          label: "Documents",
+          items: knowledgeDocs
+            .filter((d) => d.title.toLowerCase().includes(mention.query.toLowerCase()))
+            .map((d) => ({ kind: "paper" as const, id: String(d.paper_id), label: d.title })),
+        },
+        {
+          label: "Skills",
+          items: isAuthenticated
+            ? skills
+                .filter((s) => s.name.toLowerCase().includes(mention.query.toLowerCase()))
+                .map((s) => ({ kind: "skill" as const, id: s.skill_id, label: s.name }))
+            : [],
+        },
+        {
+          label: "Guards",
+          items: isAuthenticated
+            ? guards
+                .filter((g) => g.name.toLowerCase().includes(mention.query.toLowerCase()))
+                .map((g) => ({ kind: "guard" as const, id: g.guard_id, label: g.name }))
+            : [],
+        },
+      ]
+    : [];
+  const mentionFlatItems: MentionItem[] = mentionGroups.flatMap((g) => g.items);
+
+  function closeMention() {
+    setMention(null);
+    setMentionHighlight(0);
+  }
+
+  function handleQueryChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const value = e.target.value;
+    setQuery(value);
+    const caret = e.target.selectionStart ?? value.length;
+    const uptoCaret = value.slice(0, caret);
+    const match = uptoCaret.match(/(?:^|\s)@([\w-]*)$/);
+    if (match) {
+      setMention({ start: caret - match[1].length - 1, query: match[1] });
+      setMentionHighlight(0);
+    } else if (mention) {
+      closeMention();
+    }
+  }
+
+  function selectMentionItem(item: MentionItem) {
+    if (!mention) return;
+    if (item.kind === "upload") {
+      removeMentionText();
+      handleUploadClick();
+      return;
+    }
+    if (item.kind === "paper") {
+      const paperId = Number(item.id);
+      setSelectedPaperIds((prev) => (prev.includes(paperId) ? prev : [...prev, paperId]));
+    } else if (item.kind === "skill") {
+      setAttachedSkillIds((prev) => (prev.includes(item.id) ? prev : [...prev, item.id]));
+    } else if (item.kind === "guard") {
+      setAttachedGuardIds((prev) => (prev.includes(item.id) ? prev : [...prev, item.id]));
+    }
+    removeMentionText();
+  }
+
+  function removeMentionText() {
+    setMention((current) => {
+      if (!current) return current;
+      setQuery((prev) => {
+        const end = current.start + 1 + current.query.length;
+        return prev.slice(0, current.start) + prev.slice(end);
+      });
+      return null;
+    });
+    setMentionHighlight(0);
+    queryInputRef.current?.focus();
+  }
+
+  function handleQueryKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (!mention) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setMentionHighlight((i) => Math.min(i + 1, Math.max(mentionFlatItems.length - 1, 0)));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setMentionHighlight((i) => Math.max(i - 1, 0));
+    } else if (e.key === "Enter") {
+      if (mentionFlatItems.length > 0) {
+        e.preventDefault();
+        selectMentionItem(mentionFlatItems[Math.min(mentionHighlight, mentionFlatItems.length - 1)]);
+      }
+    } else if (e.key === "Escape") {
+      closeMention();
+    }
+  }
 
   /**
    * Fetches a fresh access token when authenticated, undefined otherwise. Never
@@ -148,6 +347,9 @@ export function ChatWorkspace() {
         accessToken,
         sessionId,
         conversation,
+        attachedSkillIds,
+        attachedGuardIds,
+        selectedPaperIds,
       )) {
         updateExchange((ex) => ({ ...ex, events: [...ex.events, event] }));
 
@@ -242,6 +444,7 @@ export function ChatWorkspace() {
               finalConfidence: event.data.final_confidence,
               answerMode: event.data.answer_mode,
               contextTokens: event.data.context_tokens,
+              guardrails: event.data.guardrails,
             }));
             pushTrace({
               id: "done",
@@ -351,52 +554,57 @@ export function ChatWorkspace() {
     }
   }
 
-  const guardrailRows = lastExchange
-    ? [
-        ...lastExchange.citations.map((c) => ({ label: `${c.nodeId} verified`, ok: true })),
-        ...lastExchange.guardrailFlags.map((f) => ({
-          label: `${f.claim.slice(0, 36)}${f.claim.length > 36 ? "…" : ""}`,
-          ok: false,
-        })),
-      ]
-    : [];
-
   return (
-    <div className="flex h-[640px] max-h-[75vh] w-full flex-col overflow-hidden border-2 border-ink bg-surface sm:flex-row">
+    <div className="flex h-[640px] max-h-[75vh] w-full flex-col overflow-hidden rounded-xl border border-border bg-surface sm:flex-row">
       <SessionRail
         exchanges={exchanges}
         archivedSessions={archivedSessions}
         uploads={uploads}
         onRemoveUpload={handleRemoveUpload}
+        onViewArchived={setViewingArchived}
+        onDeleteArchived={(sessionId) =>
+          setArchivedSessions((prev) => prev.filter((s) => s.id !== sessionId))
+        }
       />
 
-      <div className="flex min-w-0 flex-1 overflow-hidden">
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          <div className="flex flex-none items-center justify-between border-b-2 border-ink px-4 py-2.5">
+      {viewingArchived && (
+        <ArchivedSessionModal session={viewingArchived} onClose={() => setViewingArchived(null)} />
+      )}
+
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          <div className="flex flex-none items-center justify-between border-b border-border px-4 py-2.5">
             <p className="font-[family-name:var(--font-mono)] text-[11px] font-bold uppercase tracking-widest text-ink-soft">
               Ask the corpus
             </p>
             <button
               type="button"
-              onClick={() => setShowInspector((v) => !v)}
-              aria-pressed={showInspector}
-              className={`inline-flex items-center gap-1.5 border-2 px-2.5 py-1 font-[family-name:var(--font-mono)] text-[11px] font-medium uppercase tracking-wide transition-colors ${
-                showInspector
-                  ? "border-accent bg-accent text-accent-ink"
-                  : "border-ink text-ink-soft hover:bg-ink hover:text-surface"
+              onClick={() =>
+                setInspector((v) =>
+                  v ? null : lastExchange ? { exchangeId: lastExchange.id, tab: "sources" } : null,
+                )
+              }
+              aria-pressed={inspector !== null}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-[family-name:var(--font-mono)] text-[11px] font-medium uppercase tracking-wide transition-colors ${
+                inspector !== null
+                  ? "border-accent bg-accent-soft text-accent"
+                  : "border-border-strong text-ink-soft hover:bg-surface-2 hover:text-ink"
               }`}
             >
               <SlidersHorizontal aria-hidden="true" className="h-3 w-3" />
-              Pipeline detail
+              Dev tools
             </button>
           </div>
 
-          <ChatThread exchanges={exchanges} />
+          <ChatThread
+            exchanges={exchanges}
+            inspectedExchangeId={inspector?.exchangeId ?? null}
+            onInspect={(exchangeId, tab) => setInspector({ exchangeId, tab })}
+          />
 
-          <div className="flex-none border-t-2 border-ink bg-surface-2 p-3">
+          <div className="flex-none border-t border-border bg-surface-2 p-3">
             <form
               onSubmit={handleSubmit}
-              className="flex items-center gap-2 border-2 border-ink bg-surface py-1 pl-2.5 pr-1 transition-colors focus-within:border-accent"
+              className="relative flex items-center gap-2 rounded-lg border border-border-strong bg-surface py-1 pl-2.5 pr-1 transition-colors focus-within:border-accent"
             >
               <ContextRing
                 percent={contextPercent}
@@ -409,28 +617,63 @@ export function ChatWorkspace() {
               />
 
               {!limitReached && (
-                <button
-                  type="button"
-                  onClick={handleUploadClick}
-                  title="Upload a PDF"
-                  className="flex h-[30px] w-[30px] flex-none items-center justify-center rounded-none text-ink-faint transition-colors hover:bg-accent-soft hover:text-accent"
-                >
-                  <Plus aria-hidden="true" className="h-4 w-4" />
-                </button>
+                <AttachTray
+                  knowledgeDocs={knowledgeDocs}
+                  skills={skills}
+                  guards={guards}
+                  isAuthenticated={isAuthenticated}
+                  selectedPaperIds={selectedPaperIds}
+                  onTogglePaper={(paperId) =>
+                    setSelectedPaperIds((prev) =>
+                      prev.includes(paperId)
+                        ? prev.filter((id) => id !== paperId)
+                        : [...prev, paperId],
+                    )
+                  }
+                  attachedSkillIds={attachedSkillIds}
+                  attachedGuardIds={attachedGuardIds}
+                  onToggleSkill={(id) =>
+                    setAttachedSkillIds((prev) =>
+                      prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id],
+                    )
+                  }
+                  onToggleGuard={(id) =>
+                    setAttachedGuardIds((prev) =>
+                      prev.includes(id) ? prev.filter((g) => g !== id) : [...prev, id],
+                    )
+                  }
+                  onUploadClick={handleUploadClick}
+                />
+              )}
+
+              {mention && (
+                <MentionMenu
+                  groups={mentionGroups}
+                  highlightedKey={
+                    mentionFlatItems[mentionHighlight]
+                      ? mentionKey(mentionFlatItems[mentionHighlight])
+                      : null
+                  }
+                  onSelect={selectMentionItem}
+                />
               )}
 
               <input
+                ref={queryInputRef}
                 type="text"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={handleQueryChange}
+                onKeyDown={handleQueryKeyDown}
+                onBlur={closeMention}
                 placeholder={
                   limitReached
                     ? "Session limit reached — start a new one to keep asking"
-                    : EXAMPLE_QUERY
+                    : `${EXAMPLE_QUERY} (type @ to attach)`
                 }
                 disabled={isStreaming || limitReached}
                 aria-label="Research question"
-                className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-faint disabled:cursor-not-allowed disabled:italic"
+                aria-autocomplete="list"
+                className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-faint disabled:cursor-not-allowed"
               />
 
               {limitReached ? (
@@ -438,7 +681,7 @@ export function ChatWorkspace() {
                   type="button"
                   onClick={handleStartNewSession}
                   data-testid="start-new-session"
-                  className="flex flex-none items-center gap-1.5 whitespace-nowrap border-2 border-accent bg-accent px-4 py-2 font-[family-name:var(--font-mono)] text-xs font-semibold uppercase tracking-wide text-accent-ink transition-colors hover:bg-ink hover:border-ink"
+                  className="flex flex-none items-center gap-1.5 whitespace-nowrap rounded-lg bg-accent px-4 py-2 font-[family-name:var(--font-mono)] text-xs font-semibold uppercase tracking-wide text-accent-ink transition hover:opacity-90"
                 >
                   <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />
                   Start new session
@@ -447,7 +690,7 @@ export function ChatWorkspace() {
                 <button
                   type="submit"
                   disabled={isStreaming || query.trim().length === 0}
-                  className="flex h-9 w-9 flex-none items-center justify-center border-2 border-accent bg-accent text-accent-ink transition-colors hover:bg-ink hover:border-ink disabled:cursor-not-allowed disabled:border-border-strong disabled:bg-border-strong"
+                  className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-accent text-accent-ink transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-ink-faint"
                 >
                   <Send aria-hidden="true" className="h-3.5 w-3.5" />
                 </button>
@@ -462,17 +705,25 @@ export function ChatWorkspace() {
               />
             </form>
           </div>
-        </div>
 
-        {showInspector && (
-          <PipelineInspector
-            route={lastExchange?.route ?? null}
-            confidence={lastExchange?.confidence ?? null}
-            candidatePapers={lastExchange?.candidatePapers ?? null}
-            sources={lastExchange?.sources ?? []}
-            guardrails={guardrailRows}
-          />
-        )}
+          {inspector !== null && (
+            <DevToolsDock
+              route={inspectedExchange?.route ?? null}
+              confidence={inspectedExchange?.confidence ?? null}
+              candidatePapers={inspectedExchange?.candidatePapers ?? null}
+              sources={inspectedExchange?.sources ?? []}
+              guardrails={inspectedExchange?.guardrails ?? []}
+              tokensUsed={tokensUsed}
+              tokenBudget={MAX_CONTEXT_TOKENS_PER_SESSION}
+              exchangeCount={exchanges.length}
+              sourceCount={totalSources}
+              uploadCount={activeUploadCount}
+              activeTab={inspector.tab}
+              onTabChange={(tab) =>
+                setInspector((v) => (v ? { ...v, tab } : v))
+              }
+            />
+          )}
       </div>
     </div>
   );

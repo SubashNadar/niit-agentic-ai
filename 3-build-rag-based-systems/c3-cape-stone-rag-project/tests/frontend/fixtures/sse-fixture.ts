@@ -12,7 +12,7 @@ export const SSE_FIXTURE_TEXT = [
   'event: token\ndata: {"text":"Recent work on transformer efficiency..."}\n\n',
   'event: citation_verified\ndata: {"claim":"Transformers scale better than RNNs.","node_id":"chunk-42","status":"confirmed"}\n\n',
   'event: guardrail_flag\ndata: {"claim":"FlashAttention reduces memory by 90%.","status":"unverified"}\n\n',
-  'event: done\ndata: {"final_confidence":0.91,"answer_mode":"full_ai","context_tokens":700}\n\n',
+  'event: done\ndata: {"final_confidence":0.91,"answer_mode":"full_ai","context_tokens":700,"guardrails":[{"name":"citation_grounding","passed":true,"detail":"0/1 citations unverified","behavior":null}]}\n\n',
 ].join("");
 
 /** The typed events parseSSE should yield for SSE_FIXTURE_TEXT, in order. */
@@ -48,7 +48,14 @@ export const SSE_FIXTURE_EVENTS: SSEEvent[] = [
   },
   {
     event: "done",
-    data: { final_confidence: 0.91, answer_mode: "full_ai", context_tokens: 700 },
+    data: {
+      final_confidence: 0.91,
+      answer_mode: "full_ai",
+      context_tokens: 700,
+      guardrails: [
+        { name: "citation_grounding", passed: true, detail: "0/1 citations unverified", behavior: null },
+      ],
+    },
   },
 ];
 

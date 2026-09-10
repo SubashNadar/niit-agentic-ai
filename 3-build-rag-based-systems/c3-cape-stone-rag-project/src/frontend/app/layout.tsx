@@ -1,27 +1,28 @@
 import type { Metadata } from "next";
-import { JetBrains_Mono, Playfair_Display, Source_Sans_3 } from "next/font/google";
-import { AppHeader } from "@/components/AppHeader";
+import { IBM_Plex_Sans, JetBrains_Mono, Sora } from "next/font/google";
+import { AppShell } from "@/components/AppShell";
 import { Auth0ProviderWithConfig } from "@/lib/auth0-provider";
 import "./globals.css";
 
-// "Broadsheet" theme (see globals.css) — Playfair Display for oversized editorial
-// display type, Source Sans 3 for body/UI, JetBrains Mono for the indexed/
-// reference-number data (citation IDs, scores) that reads like footnote numerals.
-const playfair = Playfair_Display({
-  variable: "--font-playfair",
+// "Graphite" theme (see globals.css) — Sora for display type, IBM Plex Sans for
+// body/UI, JetBrains Mono for the indexed/reference-number data (citation IDs, scores,
+// dock tables).
+const sora = Sora({
+  variable: "--font-sora",
   subsets: ["latin"],
-  weight: ["700", "800", "900"],
-  style: ["normal", "italic"],
+  weight: ["500", "600", "700"],
 });
 
-const sourceSans = Source_Sans_3({
-  variable: "--font-source-sans",
+const ibmPlexSans = IBM_Plex_Sans({
+  variable: "--font-ibm-plex-sans",
   subsets: ["latin"],
+  weight: ["400", "500", "600"],
 });
 
 const jetbrainsMono = JetBrains_Mono({
   variable: "--font-jetbrains-mono",
   subsets: ["latin"],
+  weight: ["400", "500", "600"],
 });
 
 export const metadata: Metadata = {
@@ -34,18 +35,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${playfair.variable} ${sourceSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      className={`${sora.variable} ${ibmPlexSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col bg-bg text-ink">
         <Auth0ProviderWithConfig>
-          <AppHeader />
-          <main className="flex w-full flex-1 flex-col px-4 py-8 sm:px-6 lg:px-10">
-            {children}
-          </main>
-          <footer className="border-t-2 border-ink py-6 text-center font-[family-name:var(--font-mono)] text-[11px] uppercase tracking-widest text-ink-faint">
-            ResearchHub — academic-paper RAG with hybrid retrieval and citation
-            guardrails.
-          </footer>
+          <AppShell>{children}</AppShell>
         </Auth0ProviderWithConfig>
       </body>
     </html>

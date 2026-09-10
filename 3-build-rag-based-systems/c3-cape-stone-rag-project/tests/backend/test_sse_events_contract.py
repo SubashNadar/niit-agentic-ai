@@ -7,6 +7,7 @@ not a routine edit.
 
 import json
 
+from app.schemas.guardrail import GuardrailResult
 from app.services.streaming.events import (
     CitationVerifiedEvent,
     DoneEvent,
@@ -26,7 +27,7 @@ EXPECTED_EVENT_FIELDS = {
     "token": {"text"},
     "citation_verified": {"claim", "node_id", "status"},
     "guardrail_flag": {"claim", "status"},
-    "done": {"final_confidence", "answer_mode", "context_tokens"},
+    "done": {"final_confidence", "answer_mode", "context_tokens", "guardrails"},
 }
 
 
@@ -45,18 +46,20 @@ def test_to_sse_line_format() -> None:
     )
     assert line == (
         'event: done\ndata: {"final_confidence":0.9,"answer_mode":"fallback",'
-        '"context_tokens":42}\n\n'
+        '"context_tokens":42,"guardrails":[]}\n\n'
     )
 
 
 def test_routing_decision_event_fields() -> None:
-    event, data = _parse(to_sse_line("routing_decision", RoutingDecisionEvent(route="HYBRID", confidence=0.82)))
+    payload = RoutingDecisionEvent(route="HYBRID", confidence=0.82)
+    event, data = _parse(to_sse_line("routing_decision", payload))
     assert event == "routing_decision"
     assert set(data.keys()) == EXPECTED_EVENT_FIELDS["routing_decision"]
 
 
 def test_retrieval_started_event_fields() -> None:
-    event, data = _parse(to_sse_line("retrieval_started", RetrievalStartedEvent(candidate_papers=14)))
+    payload = RetrievalStartedEvent(candidate_papers=14)
+    event, data = _parse(to_sse_line("retrieval_started", payload))
     assert event == "retrieval_started"
     assert set(data.keys()) == EXPECTED_EVENT_FIELDS["retrieval_started"]
 
@@ -97,6 +100,21 @@ def test_done_event_fields() -> None:
     )
     assert event == "done"
     assert set(data.keys()) == EXPECTED_EVENT_FIELDS["done"]
+    assert data["guardrails"] == []
+
+
+def test_done_event_guardrails_field_shape() -> None:
+    payload = DoneEvent(
+        final_confidence=0.75,
+        answer_mode="full_ai",
+        context_tokens=128,
+        guardrails=[
+            GuardrailResult(name="citation_grounding", passed=True, detail="0/2 unverified")
+        ],
+    )
+    event, data = _parse(to_sse_line("done", payload))
+    assert event == "done"
+    assert set(data["guardrails"][0].keys()) == {"name", "passed", "detail", "behavior"}
 
 
 def test_full_event_name_set_matches_strategy_contract() -> None:

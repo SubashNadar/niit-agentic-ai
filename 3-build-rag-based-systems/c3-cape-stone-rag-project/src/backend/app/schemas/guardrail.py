@@ -11,6 +11,12 @@ class GuardrailResult(BaseModel):
     name: str
     passed: bool
     detail: str = ""
+    # specs/004-graphite-workspace-redesign: "refuse" | "warn" for a user-created Guard's
+    # result, None for one of the four built-in guardrails (which have no such concept —
+    # they always escalate on failure). Lets the frontend distinguish "this failure
+    # blocked/escalated the answer" from "this failure is a delivered warning" without
+    # a second lookup.
+    behavior: str | None = None
 
 
 class PipelineResult(BaseModel):

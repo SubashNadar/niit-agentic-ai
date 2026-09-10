@@ -20,6 +20,16 @@ export interface Citation {
   status: CitationStatus;
 }
 
+/** specs/004-graphite-workspace-redesign: one built-in or user-created Guard's
+ * pass/fail outcome for a single answer. */
+export interface GuardrailResult {
+  name: string;
+  passed: boolean;
+  detail: string;
+  /** "refuse" | "warn" for a user-created Guard's result, null for a built-in guardrail. */
+  behavior: "refuse" | "warn" | null;
+}
+
 export interface ConversationMessage {
   role: "user" | "assistant";
   content: string;
@@ -38,7 +48,12 @@ export type SSEEvent =
   | { event: "guardrail_flag"; data: { claim: string; status: string } }
   | {
       event: "done";
-      data: { final_confidence: number; answer_mode: AnswerMode; context_tokens: number };
+      data: {
+        final_confidence: number;
+        answer_mode: AnswerMode;
+        context_tokens: number;
+        guardrails: GuardrailResult[];
+      };
     };
 
 export type SSEEventName = SSEEvent["event"];
@@ -51,6 +66,7 @@ export interface QueryResponse {
   route_used: Route;
   sources: Source[];
   answer_mode: AnswerMode;
+  guardrails: GuardrailResult[];
 }
 
 export interface Author {
@@ -158,4 +174,62 @@ export interface Escalation {
 export interface ResolveEscalationInput {
   resolution_answer?: string;
   resolution_notes?: string;
+}
+
+/** Mirrors src/backend/app/schemas/skill.py — specs/004-graphite-workspace-redesign. */
+export interface Skill {
+  skill_id: string;
+  name: string;
+  instructions: string;
+  enabled: boolean;
+  usage_count: number;
+  created_at: string;
+  updated_at: string | null;
+}
+
+export interface SkillListResponse {
+  items: Skill[];
+}
+
+export interface SkillInput {
+  name: string;
+  instructions: string;
+  enabled?: boolean;
+}
+
+/** Mirrors src/backend/app/schemas/guard.py. */
+export type GuardBehavior = "refuse" | "warn";
+
+export interface Guard {
+  guard_id: string;
+  name: string;
+  rule: string;
+  behavior: GuardBehavior;
+  enabled: boolean;
+  usage_count: number;
+  created_at: string;
+  updated_at: string | null;
+}
+
+export interface GuardListResponse {
+  items: Guard[];
+}
+
+export interface GuardInput {
+  name: string;
+  rule: string;
+  behavior?: GuardBehavior;
+  enabled?: boolean;
+}
+
+/** Mirrors src/backend/app/schemas/usage.py. */
+export interface UsageSnapshot {
+  documents_indexed: number;
+  documents_by_status: Record<string, number>;
+  queries_last_24h: number;
+  queries_last_7d: number;
+  queries_by_route: Record<string, number>;
+  avg_confidence_last_7d: number | null;
+  open_escalations: number;
+  resolved_escalations: number;
 }

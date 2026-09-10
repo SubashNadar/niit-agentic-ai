@@ -7,6 +7,7 @@ silently diverge in behavior — only in whether the answer is assembled increme
 """
 
 import logging
+import time
 
 from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
@@ -15,10 +16,14 @@ from sqlalchemy import select
 from app.config import scoped_settings
 from app.db.models.escalation import Escalation
 from app.db.models.paper import Paper, UploadStatus
-from app.dependencies import AiPermission, AppSettings, DbSession, SessionId
+from app.dependencies import AiPermission, AppSettings, DbSession, OptionalCurrentUserId, SessionId
 from app.schemas.query import AnswerMode, QueryRequest, QueryResponse, RouteUsed, SourceOut
+from app.services.analytics.query_logging import record_query_log
+from app.services.generation.skill_resolution import resolve_skill_instructions
 from app.services.generation.synthesizer import build_citation_drafts, synthesize_full_answer
+from app.services.guardrails.guard_resolution import resolve_enabled_guards
 from app.services.guardrails.pipeline import filter_relevant_chunks, run_post_generation_guardrails
+from app.services.integrations.jira_client import create_jira_issue
 from app.services.integrations.notifications import notify_escalation
 from app.services.retrieval.embeddings import embed_text
 from app.services.retrieval.reranker import rerank_chunks
@@ -63,8 +68,10 @@ def query(
     db: DbSession,
     settings: AppSettings,
     ai_permission: AiPermission,
+    owner_id: OptionalCurrentUserId,
     session_id: SessionId = None,
 ) -> QueryResponse:
+    request_start = time.perf_counter()
     eff_settings = scoped_settings(settings, ai_permission)
     answer_mode = AnswerMode.full_ai if eff_settings.has_azure_openai else AnswerMode.fallback
 
@@ -79,6 +86,14 @@ def query(
     )
 
     if decision.route == "CLARIFY":
+        record_query_log(
+            db,
+            owner_id=owner_id,
+            query_text=payload.query,
+            route=decision.route,
+            confidence=decision.confidence,
+            latency_ms=int((time.perf_counter() - request_start) * 1000),
+        )
         return QueryResponse(
             answer=(
                 "I'm not confident enough about how to answer that from the corpus. "
@@ -96,6 +111,15 @@ def query(
         answer, source_papers = resolve_sql_answer(
             db, contextual_query, decision.entities.years, session_id
         )
+        record_query_log(
+            db,
+            owner_id=owner_id,
+            query_text=payload.query,
+            route=decision.route,
+            confidence=decision.confidence,
+            latency_ms=int((time.perf_counter() - request_start) * 1000),
+            retrieved_count=len(source_papers),
+        )
         return QueryResponse(
             answer=answer,
             citations=[],
@@ -108,7 +132,10 @@ def query(
         )
 
     paper_ids: list[int] | None = None
-    if decision.route == "HYBRID":
+    if payload.paper_ids:
+        # Explicit knowledge-scope selection wins over the automatic heuristics below.
+        paper_ids = payload.paper_ids
+    elif decision.route == "HYBRID":
         paper_ids = candidate_paper_ids(
             db,
             decision.entities.years,
@@ -143,11 +170,15 @@ def query(
         for c in filtered_chunks
     ]
 
-    answer = synthesize_full_answer(contextual_query, filtered_chunks, eff_settings)
+    skill_instructions = resolve_skill_instructions(db, owner_id, payload.skill_ids)
+    answer = synthesize_full_answer(
+        contextual_query, filtered_chunks, eff_settings, skill_instructions
+    )
     citation_drafts = build_citation_drafts(filtered_chunks)
     retrieved_paper_ids = {c.paper_id for c in filtered_chunks}
+    enabled_guards = resolve_enabled_guards(db, owner_id, payload.guard_ids)
     verified_citations, pipeline_result = run_post_generation_guardrails(
-        answer, citation_drafts, retrieved_paper_ids, decision.route, eff_settings
+        answer, citation_drafts, retrieved_paper_ids, decision.route, eff_settings, enabled_guards
     )
 
     if pipeline_result.escalate:
@@ -162,7 +193,19 @@ def query(
         db.add(escalation)
         db.commit()
         notify_escalation(escalation, settings)
+        create_jira_issue(escalation, settings)
 
+    record_query_log(
+        db,
+        owner_id=owner_id,
+        query_text=payload.query,
+        route=decision.route,
+        confidence=pipeline_result.final_confidence,
+        latency_ms=int((time.perf_counter() - request_start) * 1000),
+        retrieved_count=len(filtered_chunks),
+        context_tokens=sum(len(c.content) for c in filtered_chunks) // 4,
+        guardrail_results=pipeline_result.results,
+    )
     return QueryResponse(
         answer=answer,
         citations=verified_citations,
@@ -170,6 +213,7 @@ def query(
         route_used=RouteUsed(decision.route),
         sources=sources,
         answer_mode=answer_mode,
+        guardrails=pipeline_result.results,
     )
 
 
@@ -180,6 +224,7 @@ async def query_stream(
     db: DbSession,
     settings: AppSettings,
     ai_permission: AiPermission,
+    owner_id: OptionalCurrentUserId,
     session_id: SessionId = None,
 ):
     async def event_source():
@@ -190,6 +235,10 @@ async def query_stream(
             ai_permission,
             session_id,
             payload.conversation,
+            owner_id,
+            payload.skill_ids,
+            payload.guard_ids,
+            payload.paper_ids,
         ):
             if await request.is_disconnected():
                 logger.info("Client disconnected mid-stream; aborting generation.")

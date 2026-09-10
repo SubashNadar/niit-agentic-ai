@@ -38,6 +38,12 @@ export default defineConfig({
       },
       { find: "msw/node", replacement: nodeModules("msw/lib/node/index.mjs") },
       { find: "msw", replacement: nodeModules("msw/lib/core/index.mjs") },
+      // specs/004-graphite-workspace-redesign: test files that vi.mock("next/navigation" |
+      // "next/link", ...) need the bare specifier itself resolvable from their own
+      // (out-of-root) location — vi.mock's hoisted transform imports the original
+      // specifier too, not just the factory, even when a full replacement is provided.
+      { find: "next/navigation", replacement: nodeModules("next/navigation.js") },
+      { find: "next/link", replacement: nodeModules("next/link.js") },
     ],
   },
   server: {

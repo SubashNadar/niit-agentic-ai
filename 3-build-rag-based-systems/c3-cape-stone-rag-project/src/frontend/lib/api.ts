@@ -2,15 +2,22 @@ import { parseSSE } from "./sse";
 import type {
   Escalation,
   EscalationStatus,
+  Guard,
+  GuardInput,
+  GuardListResponse,
   PaperDetail,
   PaperFilters,
   PaperListResponse,
   QueryResponse,
   ResolveEscalationInput,
+  Skill,
+  SkillInput,
+  SkillListResponse,
   SSEEvent,
   UploadAccepted,
   ConversationMessage,
   UploadListResponse,
+  UsageSnapshot,
 } from "./types";
 
 /**
@@ -104,6 +111,9 @@ export async function postQuery(
   accessToken?: string,
   sessionId?: string,
   conversation: ConversationMessage[] = [],
+  skillIds: string[] = [],
+  guardIds: string[] = [],
+  paperIds: number[] = [],
 ): Promise<QueryResponse> {
   const res = await fetch(`${API_BASE_URL}/api/v1/query`, {
     method: "POST",
@@ -112,7 +122,14 @@ export async function postQuery(
       ...authHeaders(accessToken),
       ...sessionHeaders(sessionId),
     },
-    body: JSON.stringify({ query, conversation_id: conversationId, conversation }),
+    body: JSON.stringify({
+      query,
+      conversation_id: conversationId,
+      conversation,
+      skill_ids: skillIds,
+      guard_ids: guardIds,
+      paper_ids: paperIds,
+    }),
   });
   await assertOk(res);
   return res.json() as Promise<QueryResponse>;
@@ -131,6 +148,9 @@ export async function* postQueryStream(
   accessToken?: string,
   sessionId?: string,
   conversation: ConversationMessage[] = [],
+  skillIds: string[] = [],
+  guardIds: string[] = [],
+  paperIds: number[] = [],
 ): AsyncGenerator<SSEEvent, void, unknown> {
   const res = await fetch(`${API_BASE_URL}/api/v1/query/stream`, {
     method: "POST",
@@ -139,7 +159,14 @@ export async function* postQueryStream(
       ...authHeaders(accessToken),
       ...sessionHeaders(sessionId),
     },
-    body: JSON.stringify({ query, conversation_id: conversationId, conversation }),
+    body: JSON.stringify({
+      query,
+      conversation_id: conversationId,
+      conversation,
+      skill_ids: skillIds,
+      guard_ids: guardIds,
+      paper_ids: paperIds,
+    }),
     signal,
   });
   await assertOk(res);
@@ -226,4 +253,96 @@ export async function resolveEscalation(
   );
   await assertOk(res);
   return res.json() as Promise<Escalation>;
+}
+
+// --- Skills / Guards / Usage (specs/004-graphite-workspace-redesign) --------------
+// Unlike every call above, these require a real Auth0 access token — the backend's
+// CurrentUser dependency (constitution Principle IX) returns 401 without one, rather
+// than falling open. Callers must fetch a token via useOptionalAuth0() and pass it in.
+
+export async function getSkills(accessToken: string): Promise<SkillListResponse> {
+  const res = await fetch(`${API_BASE_URL}/api/v1/skills`, {
+    headers: authHeaders(accessToken),
+  });
+  await assertOk(res);
+  return res.json() as Promise<SkillListResponse>;
+}
+
+export async function createSkill(accessToken: string, input: SkillInput): Promise<Skill> {
+  const res = await fetch(`${API_BASE_URL}/api/v1/skills`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders(accessToken) },
+    body: JSON.stringify(input),
+  });
+  await assertOk(res);
+  return res.json() as Promise<Skill>;
+}
+
+export async function updateSkill(
+  accessToken: string,
+  skillId: string,
+  input: Partial<SkillInput>,
+): Promise<Skill> {
+  const res = await fetch(`${API_BASE_URL}/api/v1/skills/${skillId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...authHeaders(accessToken) },
+    body: JSON.stringify(input),
+  });
+  await assertOk(res);
+  return res.json() as Promise<Skill>;
+}
+
+export async function deleteSkill(accessToken: string, skillId: string): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/api/v1/skills/${skillId}`, {
+    method: "DELETE",
+    headers: authHeaders(accessToken),
+  });
+  await assertOk(res);
+}
+
+export async function getGuards(accessToken: string): Promise<GuardListResponse> {
+  const res = await fetch(`${API_BASE_URL}/api/v1/guards`, {
+    headers: authHeaders(accessToken),
+  });
+  await assertOk(res);
+  return res.json() as Promise<GuardListResponse>;
+}
+
+export async function createGuard(accessToken: string, input: GuardInput): Promise<Guard> {
+  const res = await fetch(`${API_BASE_URL}/api/v1/guards`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders(accessToken) },
+    body: JSON.stringify(input),
+  });
+  await assertOk(res);
+  return res.json() as Promise<Guard>;
+}
+
+export async function updateGuard(
+  accessToken: string,
+  guardId: string,
+  input: Partial<GuardInput>,
+): Promise<Guard> {
+  const res = await fetch(`${API_BASE_URL}/api/v1/guards/${guardId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...authHeaders(accessToken) },
+    body: JSON.stringify(input),
+  });
+  await assertOk(res);
+  return res.json() as Promise<Guard>;
+}
+
+export async function deleteGuard(accessToken: string, guardId: string): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/api/v1/guards/${guardId}`, {
+    method: "DELETE",
+    headers: authHeaders(accessToken),
+  });
+  await assertOk(res);
+}
+
+/** GET /api/v1/usage — no auth required, workspace-wide (data-model.md's Usage Snapshot). */
+export async function getUsage(): Promise<UsageSnapshot> {
+  const res = await fetch(`${API_BASE_URL}/api/v1/usage`);
+  await assertOk(res);
+  return res.json() as Promise<UsageSnapshot>;
 }

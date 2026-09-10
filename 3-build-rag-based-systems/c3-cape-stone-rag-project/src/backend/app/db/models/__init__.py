@@ -4,8 +4,10 @@ autogenerate and for `Base.metadata.create_all()` in tests.
 
 from app.db.models.chunk import Chunk, NodeType, SectionType
 from app.db.models.escalation import Escalation, EscalationStatus
+from app.db.models.guard import Guard, GuardBehavior
 from app.db.models.paper import Author, Citation, Keyword, Paper, PaperAuthor, PaperKeyword
 from app.db.models.query_log import QueryLog, RouteType
+from app.db.models.skill import Skill
 
 __all__ = [
     "Author",
@@ -13,6 +15,8 @@ __all__ = [
     "Citation",
     "Escalation",
     "EscalationStatus",
+    "Guard",
+    "GuardBehavior",
     "Keyword",
     "NodeType",
     "Paper",
@@ -21,4 +25,5 @@ __all__ = [
     "QueryLog",
     "RouteType",
     "SectionType",
+    "Skill",
 ]

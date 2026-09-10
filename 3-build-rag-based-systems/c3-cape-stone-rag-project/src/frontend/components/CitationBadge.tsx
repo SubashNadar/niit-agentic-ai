@@ -15,12 +15,12 @@ const STATUS_STYLES: Record<
   { badge: string; dot: string; label: string }
 > = {
   confirmed: {
-    badge: "border-good text-good hover:bg-good-soft",
+    badge: "bg-good-soft text-good hover:opacity-90",
     dot: "bg-good",
     label: "Confirmed",
   },
   unverified: {
-    badge: "border-warn text-warn hover:bg-warn-soft",
+    badge: "bg-warn-soft text-warn hover:opacity-90",
     dot: "bg-warn",
     label: "Unverified",
   },
@@ -53,7 +53,7 @@ export function CitationBadge({
         onMouseLeave={() => setOpen(false)}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
-        className={`inline-flex items-center gap-1 border-2 bg-surface px-2 py-0.5 font-[family-name:var(--font-mono)] text-xs font-medium transition-colors ${style.badge}`}
+        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-[family-name:var(--font-mono)] text-xs font-medium transition-colors ${style.badge}`}
       >
         <span className={`h-1.5 w-1.5 flex-none ${style.dot}`} />[{index}]{" "}
         {style.label}
@@ -62,11 +62,9 @@ export function CitationBadge({
         <div
           id={popoverId}
           role="tooltip"
-          className="absolute left-1/2 top-full z-20 mt-2 w-64 -translate-x-1/2 border-2 border-ink bg-surface p-3 text-xs text-ink-soft"
+          className="absolute left-1/2 top-full z-20 mt-2 w-64 -translate-x-1/2 rounded-xl border border-border-strong bg-surface p-3 text-xs text-ink-soft shadow-lg"
         >
-          <p className="mb-1.5 font-[family-name:var(--font-display)] italic leading-relaxed">
-            &ldquo;{claim}&rdquo;
-          </p>
+          <p className="mb-1.5 leading-relaxed text-ink">{claim}</p>
           <p className="font-[family-name:var(--font-mono)] text-[10px] text-ink-faint">
             node: {nodeId}
           </p>

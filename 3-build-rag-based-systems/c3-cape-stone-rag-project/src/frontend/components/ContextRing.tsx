@@ -71,7 +71,7 @@ export function ContextRing({
 
       <div
         role="tooltip"
-        className="pointer-events-none absolute bottom-[calc(100%+10px)] left-1/2 z-20 w-56 -translate-x-1/2 border-2 border-ink bg-surface p-3.5 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-visible:pointer-events-auto group-focus-visible:opacity-100"
+        className="pointer-events-none absolute bottom-[calc(100%+10px)] left-1/2 z-20 w-56 -translate-x-1/2 rounded-xl border border-border-strong bg-surface p-3.5 shadow-lg opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-visible:pointer-events-auto group-focus-visible:opacity-100"
       >
         <div className="mb-2 flex items-baseline justify-between text-xs font-bold text-ink">
           <span>Session context</span>
@@ -79,15 +79,15 @@ export function ContextRing({
             {Math.round(clamped)}%
           </span>
         </div>
-        <div className="mb-2.5 h-1.5 border border-ink bg-surface-2">
-          <div className={`h-full ${warn ? "bg-warn" : "bg-accent"}`} style={{ width: `${clamped}%` }} />
+        <div className="mb-2.5 h-1.5 rounded-full bg-surface-2">
+          <div className={`h-full rounded-full ${warn ? "bg-warn" : "bg-accent"}`} style={{ width: `${clamped}%` }} />
         </div>
         <p className="mb-2.5 text-[11px] leading-relaxed text-ink-soft">
           ~{tokensUsed.toLocaleString()} of {tokenBudget.toLocaleString()} context tokens used
           across {exchangeCount} exchange{exchangeCount === 1 ? "" : "s"} this session. Past this
           range, answers are asked to start fresh so retrieval quality holds up.
         </p>
-        <ul className="flex flex-col gap-1 border-t-2 border-ink/20 pt-2.5 text-[11px] text-ink-soft">
+        <ul className="flex flex-col gap-1 border-t border-border pt-2.5 text-[11px] text-ink-soft">
           <li>
             {sourceCount} source{sourceCount === 1 ? "" : "s"} cited across this session
           </li>

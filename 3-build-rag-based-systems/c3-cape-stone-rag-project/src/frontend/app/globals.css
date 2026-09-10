@@ -1,80 +1,44 @@
 @import "tailwindcss";
 
 /*
- * "Broadsheet" theme — supersedes the earlier "Modern SaaS" indigo identity.
- * Bold editorial/magazine language: stark cream-paper/black/white with exactly one
- * loud accent (a masthead vermillion), oversized serif display type (Playfair
- * Display), thick ruled borders instead of soft shadows, and sharp corners instead
- * of rounded ones (see the site-wide rounded-none pass). Route badges stay as
- * black-ruled kicker tags distinguished by a small accent dot rather than soft
- * colorful pill fills, so the restrained print palette isn't broken by four loud
- * competing hues.
+ * "Graphite" theme — specs/004-graphite-workspace-redesign, supersedes "Broadsheet".
+ * Fixed dark workspace identity (one theme for every visitor, no light/dark
+ * OS-preference switch): near-black graphite panels, one confident vermillion-orange
+ * accent, warm off-white ink, Sora for display type, IBM Plex Sans for body/UI,
+ * JetBrains Mono for data/mono. Route badges keep distinct hues since that
+ * color-coding carries real information (which retrieval path answered the query).
  */
 
 :root {
-  --color-bg: #f2ede1;
-  --color-surface: #fffdf7;
-  --color-surface-2: #e9e2d0;
-  --color-border: #141110;
-  --color-border-strong: #141110;
+  --color-bg: #0e0e10;
+  --color-surface: #161618;
+  --color-surface-2: #1c1c1f;
+  --color-border: #2a2a2e;
+  --color-border-strong: #35353b;
 
-  --color-ink: #141110;
-  --color-ink-soft: #4a453e;
-  --color-ink-faint: #837b6d;
+  --color-ink: #f4f3f1;
+  --color-ink-soft: #a09c96;
+  --color-ink-faint: #64615c;
 
-  --color-accent: #c81d25;
-  --color-accent-ink: #fffdf7;
-  --color-accent-soft: #f6dcda;
+  --color-accent: #f0883e;
+  --color-accent-ink: #1a0f06;
+  --color-accent-soft: rgba(240, 136, 62, 0.14);
 
-  --color-good: #295c3e;
-  --color-good-soft: #dde5d6;
-  --color-warn: #93650f;
-  --color-warn-soft: #ecdfbd;
-  --color-bad: #8a1f1f;
-  --color-bad-soft: #f0dcd4;
+  --color-good: #45c78a;
+  --color-good-soft: rgba(69, 199, 138, 0.14);
+  --color-warn: #e8b44a;
+  --color-warn-soft: rgba(232, 180, 74, 0.14);
+  --color-bad: #e5615f;
+  --color-bad-soft: rgba(229, 97, 95, 0.14);
 
-  --color-route-rag: #c81d25;
-  --color-route-rag-soft: #f6dcda;
-  --color-route-sql: #1d3f6e;
-  --color-route-sql-soft: #dde3ec;
-  --color-route-hybrid: #5c2a63;
-  --color-route-hybrid-soft: #e6dbe7;
-  --color-route-clarify: #93650f;
-  --color-route-clarify-soft: #ecdfbd;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-bg: #100e0c;
-    --color-surface: #1a1613;
-    --color-surface-2: #241f1a;
-    --color-border: #f2ede1;
-    --color-border-strong: #f2ede1;
-
-    --color-ink: #f2ede1;
-    --color-ink-soft: #bfb6a6;
-    --color-ink-faint: #877d6d;
-
-    --color-accent: #ff6a52;
-    --color-accent-ink: #100e0c;
-    --color-accent-soft: #3a2019;
-
-    --color-good: #6fae82;
-    --color-good-soft: #1c2e20;
-    --color-warn: #d9a441;
-    --color-warn-soft: #332a13;
-    --color-bad: #e2685a;
-    --color-bad-soft: #341c17;
-
-    --color-route-rag: #ff6a52;
-    --color-route-rag-soft: #3a2019;
-    --color-route-sql: #7fa3d6;
-    --color-route-sql-soft: #1a2634;
-    --color-route-hybrid: #c98ecf;
-    --color-route-hybrid-soft: #2c1f2f;
-    --color-route-clarify: #d9a441;
-    --color-route-clarify-soft: #332a13;
-  }
+  --color-route-rag: #f0883e;
+  --color-route-rag-soft: rgba(240, 136, 62, 0.14);
+  --color-route-sql: #4fbfa8;
+  --color-route-sql-soft: rgba(79, 191, 168, 0.14);
+  --color-route-hybrid: #a78bfa;
+  --color-route-hybrid-soft: rgba(167, 139, 250, 0.14);
+  --color-route-clarify: #e8b44a;
+  --color-route-clarify-soft: rgba(232, 180, 74, 0.14);
 }
 
 @theme inline {
@@ -104,8 +68,8 @@
   --color-route-clarify: var(--color-route-clarify);
   --color-route-clarify-soft: var(--color-route-clarify-soft);
 
-  --font-sans: var(--font-source-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-playfair), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-ibm-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, "SFMono-Regular", monospace;
 }
 
@@ -115,7 +79,43 @@ body {
   font-family: var(--font-sans);
 }
 
-/* Editorial rule: a thin horizontal divider styled like a printed column rule. */
+/* Graphite-themed scrollbars — the default OS scrollbar (light track/thumb)
+ * reads as a foreign element against the near-black panels everywhere it
+ * shows up (dev-tools dock, dropdowns, chat thread, papers table). */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--color-border-strong);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-ink-faint);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Settings' typeface picker (FR-016) — the only per-user visual choice this theme
+ * ships, since the color palette itself is fixed (see AppShell/SettingsPanel). */
+[data-body-font="mono"] body {
+  font-family: var(--font-mono);
+}
+
+/* A thin low-opacity divider, used between list rows and panel sections. */
 .rule {
   border-top: 1px solid var(--color-ink);
   opacity: 0.18;

@@ -6,7 +6,7 @@ from functools import lru_cache
 from typing import Annotated
 
 import jwt
-from fastapi import Depends, Header
+from fastapi import Depends, Header, HTTPException
 from jwt import PyJWKClient
 from sqlalchemy.orm import Session
 
@@ -81,3 +81,75 @@ def resolve_ai_permission(
 
 
 AiPermission = Annotated[bool, Depends(resolve_ai_permission)]
+
+
+def resolve_current_user(
+    settings: AppSettings,
+    authorization: Annotated[str | None, Header()] = None,
+) -> str:
+    """The enforcement point for constitution.md Principle IX: data-ownership gates fail
+    closed, never open — the deliberate inverse of `resolve_ai_permission` above. Used
+    only by endpoints whose entire purpose is a specific user's private data (Skills,
+    Guards, and their attachment) — every other endpoint in this app keeps using
+    `AiPermission`'s fail-open behavior unchanged.
+
+    Returns the verified token's `sub` claim (the owner id). Raises `HTTPException(401)`
+    on every failure mode: `settings.has_auth0` is False, no/malformed `Authorization`
+    header, or the token fails verification (expired/tampered/wrong audience/issuer,
+    JWKS unreachable) — never returns a value in any of those cases, and never silently
+    grants an unscoped/anonymous identity.
+    """
+    subject = resolve_current_user_optional(settings, authorization)
+    if subject is None:
+        raise HTTPException(status_code=401, detail="Sign in required.")
+    return subject
+
+
+def resolve_current_user_optional(
+    settings: Settings, authorization: str | None
+) -> str | None:
+    """The same verification `resolve_current_user` performs, but returns `None` on
+    every failure instead of raising — for callers like `POST /api/v1/query` that must
+    keep working anonymously (an unresolved owner just means "no Skills/Guards apply to
+    this request"), unlike Skills/Guards/Usage's own routes which require a real login.
+    """
+    if not settings.has_auth0:
+        return None
+    if not authorization or not authorization.startswith("Bearer "):
+        return None
+    token = authorization.removeprefix("Bearer ").strip()
+    if not token:
+        return None
+
+    try:
+        jwks_client = _jwks_client(settings.auth0_domain, settings.auth0_jwks_timeout_seconds)
+        signing_key = jwks_client.get_signing_key_from_jwt(token)
+        claims = jwt.decode(
+            token,
+            signing_key.key,
+            algorithms=["RS256"],
+            audience=settings.auth0_audience,
+            issuer=f"https://{settings.auth0_domain}/",
+        )
+    except Exception:  # noqa: BLE001 - any verification failure -> None, never raise
+        logger.info("Optional CurrentUser token verification failed; treating as anonymous.")
+        return None
+
+    return claims.get("sub")
+
+
+CurrentUser = Annotated[str, Depends(resolve_current_user)]
+
+
+def _resolve_optional_current_user_id(
+    settings: AppSettings,
+    authorization: Annotated[str | None, Header()] = None,
+) -> str | None:
+    return resolve_current_user_optional(settings, authorization)
+
+
+# Query routes' own owner-attribution dependency (research.md #1/#5): resolves the
+# requesting user's id when a valid token is present, `None` otherwise — never raises,
+# so anonymous/offline querying is unaffected. Distinct from `CurrentUser` above, which
+# requires one.
+OptionalCurrentUserId = Annotated[str | None, Depends(_resolve_optional_current_user_id)]

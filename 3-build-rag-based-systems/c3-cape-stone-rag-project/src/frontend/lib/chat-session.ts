@@ -1,4 +1,4 @@
-import type { AnswerMode, CitationStatus, Route, SSEEvent, Source } from "./types";
+import type { AnswerMode, CitationStatus, GuardrailResult, Route, SSEEvent, Source } from "./types";
 import type { TraceEntry } from "@/components/PipelineTraceFeed";
 
 export interface VerifiedCitation {
@@ -29,6 +29,10 @@ export interface Exchange {
   answer: string;
   citations: VerifiedCitation[];
   guardrailFlags: GuardrailFlag[];
+  /** specs/004-graphite-workspace-redesign: the real built-in + user-Guard
+   * evaluation results from the `done` event's `guardrails` field — shown in
+   * the chat dock's Guards tab. Empty until the exchange completes. */
+  guardrails: GuardrailResult[];
   finalConfidence: number | null;
   answerMode: AnswerMode | null;
   trace: TraceEntry[];
@@ -52,6 +56,7 @@ export function newExchange(query: string, id: string): Exchange {
     answer: "",
     citations: [],
     guardrailFlags: [],
+    guardrails: [],
     finalConfidence: null,
     answerMode: null,
     trace: [],
@@ -69,12 +74,8 @@ export interface ArchivedSession {
 
 export type UploadStatus = "processing" | "ready" | "failed";
 
-/** A file the user picked to upload. Status here is client-side only — the
- * real ingestion backend (specs/002-user-paper-upload) doesn't exist yet, so
- * this never actually becomes queryable; see ChatWorkspace's upload handler
- * for why every upload currently resolves to "failed" with an honest reason
- * rather than faking success.
- */
+/** A file the user picked to upload, mirroring the real ingestion backend's
+ * (specs/002-user-paper-upload) reported status for it. */
 export interface UploadItem {
   id: string;
   fileName: string;

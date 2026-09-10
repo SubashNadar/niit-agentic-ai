@@ -52,10 +52,15 @@ def build_citation_drafts(chunks: list[Chunk], max_citations: int = 5) -> list[C
     return drafts
 
 
-def synthesize_full_answer(query: str, chunks: list[Chunk], settings: Settings) -> str:
+def synthesize_full_answer(
+    query: str,
+    chunks: list[Chunk],
+    settings: Settings,
+    skill_instructions: list[str] | None = None,
+) -> str:
     """Consume the token generator to completion — used by the non-streaming
     POST /api/v1/query endpoint. The streaming endpoint instead consumes
     generate_tokens() incrementally itself (see services/streaming/stream_query.py).
     """
     context_texts = [c.content for c in chunks]
-    return "".join(generate_tokens(query, context_texts, settings))
+    return "".join(generate_tokens(query, context_texts, settings, skill_instructions))
