@@ -38,6 +38,17 @@ _SQL_PATTERNS = [
 
 _YEAR_RE = re.compile(r"\b(19|20)\d{2}\b")
 
+_CONCEPTUAL_FILTER_RE = re.compile(
+    r"\b(compare|summari[sz]e|synthesi[sz]e|analy[sz]e|explain|describe|what methods?)\b",
+    re.IGNORECASE,
+)
+
+_METADATA_FILTER_RE = re.compile(
+    r"\b(published|since|before|after|between|during|from|in)\b.*\b(?:19|20)\d{2}\b|"
+    r"\b(?:19|20)\d{2}\b.*\b(published|papers?|methods?|studies?)\b",
+    re.IGNORECASE,
+)
+
 
 def match_sql_heuristic(query: str) -> RoutingDecision | None:
     """Return a high-confidence SQL RoutingDecision if `query` matches an obvious
@@ -52,4 +63,24 @@ def match_sql_heuristic(query: str) -> RoutingDecision | None:
                 entities=RoutingEntities(years=years),
                 reasoning=f"Stage 1 regex match: '{pattern.pattern}'",
             )
+    return None
+
+
+def match_hybrid_heuristic(query: str) -> RoutingDecision | None:
+    """Return a high-confidence HYBRID decision for questions that combine a
+    metadata filter with conceptual synthesis.
+
+    These are intentionally handled before the LLM classifier because broad-but-valid
+    corpus questions like "Compare methods published in 2022" should filter by metadata
+    first, then synthesize from retrieved passages, rather than asking the user to
+    clarify an already actionably scoped request.
+    """
+    if _CONCEPTUAL_FILTER_RE.search(query) and _METADATA_FILTER_RE.search(query):
+        years = [int(y) for y in re.findall(r"\b(?:19|20)\d{2}\b", query)]
+        return RoutingDecision(
+            route="HYBRID",
+            confidence=0.9,
+            entities=RoutingEntities(years=years),
+            reasoning="Stage 1 hybrid heuristic: conceptual request with metadata filter",
+        )
     return None

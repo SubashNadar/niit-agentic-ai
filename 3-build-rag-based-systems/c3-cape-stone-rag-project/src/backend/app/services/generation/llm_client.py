@@ -110,7 +110,13 @@ def _create_stream(client: Any, settings: Settings, system_prompt: str, context:
     ]
     kwargs: dict[str, Any] = dict(
         model=settings.azure_openai_chat_deployment,
-        max_completion_tokens=1024,
+        # Reasoning-style chat deployments (gpt-5-mini, o-series) spend part of this
+        # budget on hidden reasoning tokens before any visible content — the same model
+        # family whose quirks are documented in citation_grounding.py's temperature
+        # comment. 1024 was tuned for gpt-4o-mini-style deployments and left a reasoning
+        # deployment nothing to answer with, silently producing an empty stream (no
+        # exception, so the stub fallback below never triggered).
+        max_completion_tokens=4096,
         stream=True,
         messages=messages,
     )
@@ -167,6 +173,12 @@ def _azure_openai_tokens(
                     yield delta
             if generation is not None:
                 generation.update(output="".join(full_text))
+            if not full_text:
+                # The call succeeded (no exception) but produced no visible content —
+                # e.g. a reasoning-style deployment exhausting its token budget on
+                # hidden reasoning tokens. Treat this the same as a failed call rather
+                # than silently yielding nothing under `answer_mode: full_ai`.
+                yield from _stub_tokens(query, context_chunks)
     except Exception:  # noqa: BLE001 - fall back rather than break the stream mid-flight
         yield from _stub_tokens(query, context_chunks)
 

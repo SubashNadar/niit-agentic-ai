@@ -9,13 +9,19 @@ confidently-wrong answer — worse than asking a follow-up question.
 
 from app.config import Settings
 from app.services.routing import classifier as classifier_module
-from app.services.routing.heuristics import RoutingDecision, match_sql_heuristic
+from app.services.routing.heuristics import (
+    RoutingDecision,
+    match_hybrid_heuristic,
+    match_sql_heuristic,
+)
 
 
 def route_query(
     query: str, settings: Settings, *, allow_low_confidence_rag: bool = False
 ) -> RoutingDecision:
     decision = match_sql_heuristic(query)
+    if decision is None:
+        decision = match_hybrid_heuristic(query)
     if decision is None:
         decision = classifier_module.classify(query, settings)
 
