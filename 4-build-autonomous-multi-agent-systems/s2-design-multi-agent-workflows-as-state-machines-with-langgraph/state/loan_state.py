@@ -4,12 +4,12 @@ import operator
 class LoanApplicationState(TypedDict):
     """
     State schema for the loan application assessment workflow.
-    
-    TODO:
-    1. Define loan_type: str field
-    2. Define applicant_info: dict field
-    3. Define findings: Annotated[list, operator.add] field (important for parallel merging)
-    4. Define final_decision: str field
+
+    findings uses operator.add as a reducer so that updates from parallel
+    branches (credit_score_reviewer and property_assessor) are concatenated
+    instead of overwriting each other.
     """
-    # TODO: Implement LoanApplicationState fields
-    pass
+    loan_type: str
+    applicant_info: dict
+    findings: Annotated[list, operator.add]
+    final_decision: str
