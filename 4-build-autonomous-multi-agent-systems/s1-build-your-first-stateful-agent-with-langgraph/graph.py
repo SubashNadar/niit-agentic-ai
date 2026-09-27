@@ -6,58 +6,80 @@ from langchain_core.messages import HumanMessage, AIMessage
 from schemas import SupportAgentState
 
 
+def _last_human_message(state: SupportAgentState):
+    for message in reversed(state.get("messages", [])):
+        if isinstance(message, HumanMessage):
+            return message
+    return None
+
+
 def greeting_node(state: SupportAgentState) -> dict:
-    """
-    Ask for user's name - sends initial greeting if this is the first interaction.
-    
-    TODO:
-    1. If user_name exists, return {}
-    2. Return messages: [AIMessage("Hi! What's your name?")] and conversation_stage: "greeting"
-    """
-    # TODO: Implement greeting_node logic
-    return {}
+    """Ask for user's name - sends initial greeting if this is the first interaction."""
+    if state.get("user_name"):
+        return {}
+
+    return {
+        "messages": [AIMessage(content="Hi! What's your name?")],
+        "conversation_stage": "greeting",
+    }
 
 
 def identify_issue_node(state: SupportAgentState) -> dict:
-    """
-    Extract user name and ask for issue.
-    
-    TODO:
-    1. Extract name from last HumanMessage if user_name missing
-    2. If name extracted, return user_name, messages, conversation_stage: "identifying"
-    3. If user_name exists but issue_type missing and last message is AI, ask for issue
-    4. Otherwise return {}
-    """
-    # TODO: Implement identify_issue_node logic
-    return {}
+    """Extract user name and ask for issue."""
+    if state.get("user_name"):
+        return {}
+
+    last_human_message = _last_human_message(state)
+    if last_human_message is None:
+        return {}
+
+    name = last_human_message.content.strip()
+    return {
+        "user_name": name,
+        "messages": [AIMessage(content=f"Thanks, {name}! What issue are you experiencing today?")],
+        "conversation_stage": "identifying",
+    }
 
 
 def resolve_node(state: SupportAgentState) -> dict:
-    """
-    Identify issue type and provide acknowledgment.
-    
-    TODO:
-    1. If issue_type missing, get last HumanMessage
-    2. Identify issue: "order" if "order" in content, "refund" if "refund" in content, else "other"
-    3. Return issue_type, messages, conversation_stage: "resolved"
-    4. Otherwise return {}
-    """
-    # TODO: Implement resolve_node logic
-    return {}
+    """Identify issue type and provide acknowledgment."""
+    if state.get("issue_type"):
+        return {}
+
+    last_human_message = _last_human_message(state)
+    if last_human_message is None:
+        return {}
+
+    content = last_human_message.content.lower()
+    if "order" in content:
+        issue_type = "order"
+    elif "refund" in content:
+        issue_type = "refund"
+    else:
+        issue_type = "other"
+
+    return {
+        "issue_type": issue_type,
+        "messages": [AIMessage(content=f"Got it, this is a {issue_type} issue. We'll take care of it right away.")],
+        "conversation_stage": "resolved",
+    }
 
 
 def build_graph(checkpointer=None):
-    """
-    Build and compile the support agent graph.
-    
-    TODO:
-    1. Create StateGraph with SupportAgentState
-    2. Add nodes: "greeting", "identify_issue", "resolve"
-    3. Add edges: greeting -> identify_issue -> resolve
-    4. Set entry point: "greeting"
-    5. Set finish point: "resolve"
-    6. Use MemorySaver if checkpointer is None
-    7. Compile and return graph
-    """
-    # TODO: Implement build_graph function
-    return None
+    """Build and compile the support agent graph."""
+    graph_builder = StateGraph(SupportAgentState)
+
+    graph_builder.add_node("greeting", greeting_node)
+    graph_builder.add_node("identify_issue", identify_issue_node)
+    graph_builder.add_node("resolve", resolve_node)
+
+    graph_builder.add_edge("greeting", "identify_issue")
+    graph_builder.add_edge("identify_issue", "resolve")
+
+    graph_builder.set_entry_point("greeting")
+    graph_builder.set_finish_point("resolve")
+
+    if checkpointer is None:
+        checkpointer = MemorySaver()
+
+    return graph_builder.compile(checkpointer=checkpointer)
