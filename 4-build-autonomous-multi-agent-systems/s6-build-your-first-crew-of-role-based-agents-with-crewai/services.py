@@ -11,52 +11,146 @@ def create_review_analysis_crew(product: str):
     """
     Create and execute a product review analysis crew for the given product.
     """
-    
+
     # ------------------------------------------------------------------
     # Azure OpenAI configuration (STRICT)
     # ------------------------------------------------------------------
-    # TODO: Load Azure OpenAI environment variables, validate them, and initialize LLM
-    # Hint: Use os.getenv() to retrieve AZURE_OPENAI_API_KEY, AZURE_OPENAI_ENDPOINT, 
-    # AZURE_OPENAI_DEPLOYMENT_NAME, and AZURE_OPENAI_API_VERSION (default: "2024-02-15-preview")
-    # Validate all required variables are present, raise ValueError if missing
-    # Initialize LLM with model, provider="azure_openai", azure_endpoint, api_key, 
-    # api_version, and temperature=0.3
-    
+    api_key = os.getenv("AZURE_OPENAI_API_KEY")
+    endpoint = os.getenv("AZURE_OPENAI_ENDPOINT")
+    deployment = os.getenv("AZURE_OPENAI_DEPLOYMENT_NAME")
+    api_version = os.getenv("AZURE_OPENAI_API_VERSION", "2024-02-15-preview")
+
+    required = {
+        "AZURE_OPENAI_API_KEY": api_key,
+        "AZURE_OPENAI_ENDPOINT": endpoint,
+        "AZURE_OPENAI_DEPLOYMENT_NAME": deployment,
+        "AZURE_OPENAI_API_VERSION": api_version,
+    }
+    missing = [name for name, value in required.items() if not value]
+    if missing:
+        raise ValueError(
+            f"Missing required environment variables: {', '.join(missing)}"
+        )
+
+    llm = LLM(
+        model=deployment,
+        provider="azure_openai",
+        azure_endpoint=endpoint,
+        api_key=api_key,
+        api_version=api_version,
+        # Some deployments (e.g. reasoning models) only accept temperature=1
+        temperature=float(os.getenv("AZURE_OPENAI_TEMPERATURE", "0.3")),
+    )
+
     # ------------------------------------------------------------------
     # Initialize web search tool for review research
     # ------------------------------------------------------------------
-    # TODO: Initialize SerperDevTool for web search
-    # Hint: Use SerperDevTool() and store in search_tool variable
-    
+    search_tool = SerperDevTool()
+
     # ------------------------------------------------------------------
     # Agents
     # ------------------------------------------------------------------
-    # TODO: Create three agents:
-    # 1. Review Researcher: role="Product Review Analyst", goal="Find and compile recent product reviews from multiple sources",
-    #    appropriate backstory about finding authentic reviews, tools=[search_tool], llm, verbose=True, allow_delegation=False
-    # 2. Sentiment Analyzer: role="Customer Sentiment Specialist", goal="Analyze review sentiment and extract key themes",
-    #    appropriate backstory about reading between the lines, llm, verbose=True, allow_delegation=False
-    # 3. Insights Reporter: role="Business Insights Writer", goal="Transform analysis into actionable business recommendations",
-    #    appropriate backstory about translating data to insights, llm, verbose=True, allow_delegation=False
-    
+    review_researcher = Agent(
+        role="Product Review Analyst",
+        goal="Find and compile recent product reviews from multiple sources",
+        backstory=(
+            "You are a seasoned consumer research analyst who knows where authentic "
+            "product reviews live - expert publications, retailer listings, forums and "
+            "community discussions. You separate genuine user experiences from marketing "
+            "fluff and always keep track of where each review came from."
+        ),
+        tools=[search_tool],
+        llm=llm,
+        verbose=True,
+        allow_delegation=False,
+    )
+
+    sentiment_analyzer = Agent(
+        role="Customer Sentiment Specialist",
+        goal="Analyze review sentiment and extract key themes",
+        backstory=(
+            "You are a customer experience specialist skilled at reading between the "
+            "lines. You detect subtle praise, frustration and sarcasm, quantify overall "
+            "sentiment, and group scattered feedback into clear, recurring themes."
+        ),
+        llm=llm,
+        verbose=True,
+        allow_delegation=False,
+    )
+
+    insights_reporter = Agent(
+        role="Business Insights Writer",
+        goal="Transform analysis into actionable business recommendations",
+        backstory=(
+            "You are a business strategist and writer who translates customer data into "
+            "concise executive insights. Product managers and leadership rely on your "
+            "reports to decide what to fix, what to promote and where to invest next."
+        ),
+        llm=llm,
+        verbose=True,
+        allow_delegation=False,
+    )
+
     # ------------------------------------------------------------------
     # Tasks
     # ------------------------------------------------------------------
-    # TODO: Create three tasks:
-    # 1. Research Task: description to search for reviews of {product}, find 3-5 detailed reviews covering different aspects,
-    #    expected_output describing compilation of 3-5 reviews with source references, agent=review_researcher, tools=[search_tool]
-    # 2. Analyze Task: description to analyze sentiment, praised features, complaints, and recurring themes,
-    #    expected_output describing structured analysis with sentiment scores and categorized themes, 
-    #    agent=sentiment_analyzer, context=[research_task]
-    # 3. Report Task: description to create executive summary with sentiment overview, key strengths, weaknesses, and recommendations,
-    #    expected_output describing professional report (300-400 words) with actionable recommendations,
-    #    agent=insights_reporter, context=[analyze_task], output_file="product_insights.md"
-    
+    research_task = Task(
+        description=(
+            "Search the web for recent customer and expert reviews of {product}. "
+            "Find 3-5 detailed reviews from different sources that cover different "
+            "aspects of the product such as quality, performance, usability, price/value "
+            "and customer support. Capture the key points and ratings from each review."
+        ),
+        expected_output=(
+            "A compilation of 3-5 reviews of {product}, each with a short summary of the "
+            "reviewer's key points, any rating given, and the source reference (site name "
+            "and URL)."
+        ),
+        agent=review_researcher,
+        tools=[search_tool],
+    )
+
+    analyze_task = Task(
+        description=(
+            "Analyze the compiled reviews of {product}. Determine the overall sentiment "
+            "and the sentiment of each review, identify the most praised features, the most "
+            "common complaints, and any recurring themes across sources."
+        ),
+        expected_output=(
+            "A structured sentiment analysis including: an overall sentiment score "
+            "(e.g. positive/neutral/negative percentages or a 1-10 score), per-review "
+            "sentiment, a categorized list of praised features, a categorized list of "
+            "complaints, and the recurring themes with how often they appear."
+        ),
+        agent=sentiment_analyzer,
+        context=[research_task],
+    )
+
+    report_task = Task(
+        description=(
+            "Using the sentiment analysis, write an executive summary report for {product}. "
+            "Include a sentiment overview, key strengths, key weaknesses, and concrete "
+            "recommendations for the business."
+        ),
+        expected_output=(
+            "A professional executive report in markdown (300-400 words) with sections for "
+            "Sentiment Overview, Key Strengths, Key Weaknesses, and Actionable "
+            "Recommendations."
+        ),
+        agent=insights_reporter,
+        context=[analyze_task],
+        output_file="product_insights.md",
+    )
+
     # ------------------------------------------------------------------
     # Crew
     # ------------------------------------------------------------------
-    # TODO: Create and return Crew
-    # Hint: Use Crew() with agents list, tasks list, process=Process.sequential, verbose=True, tracing=True
-    # Return crew.kickoff(inputs={"product": product})
-    
-    raise NotImplementedError("This function is not yet implemented. Please complete the TODO steps above.")
+    crew = Crew(
+        agents=[review_researcher, sentiment_analyzer, insights_reporter],
+        tasks=[research_task, analyze_task, report_task],
+        process=Process.sequential,
+        verbose=True,
+        tracing=True,
+    )
+
+    return crew.kickoff(inputs={"product": product})
