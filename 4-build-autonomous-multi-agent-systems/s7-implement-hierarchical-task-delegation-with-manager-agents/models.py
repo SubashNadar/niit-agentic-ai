@@ -1,16 +1,27 @@
 from pydantic import BaseModel, Field
 
 
-# TODO: Step 1 - Define ExpensePolicyRequest BaseModel
-# Hint: Use BaseModel with fields for expense_type, amount, policy_limit, receipt_provided, business_purpose.
 class ExpensePolicyRequest(BaseModel):
     """Request model for expense policy validation."""
-    pass  # TODO: Add request fields with appropriate types and descriptions
+
+    expense_type: str = Field(
+        ..., description="Category of the expense, e.g. 'meals', 'travel', 'lodging'"
+    )
+    amount: float = Field(..., description="Claimed expense amount")
+    policy_limit: float = Field(
+        ..., description="Maximum amount allowed by policy for this expense type"
+    )
+    receipt_provided: bool = Field(
+        ..., description="Whether a valid receipt was submitted with the claim"
+    )
+    business_purpose: str = Field(
+        ..., description="Short explanation of the business reason for the expense"
+    )
 
 
 class ExpensePolicyResponse(BaseModel):
     """Response model for expense policy validation."""
-    # TODO: Step 2 - Define response fields
-    # Hint: Include success flag, decision text, and message string.
-    pass  # TODO: Add success, decision, and message fields
 
+    success: bool = Field(..., description="Whether the validation completed successfully")
+    decision: str = Field(..., description="Final decision and reasoning from the crew")
+    message: str = Field(..., description="Status message about the request")

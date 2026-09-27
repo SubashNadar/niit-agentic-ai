@@ -33,29 +33,27 @@ async def health_check():
 
 @app.post("/expense/validate", response_model=ExpensePolicyResponse)
 async def validate_expense(request: ExpensePolicyRequest):
-    """
-    Validate an expense claim against policy using the hierarchical crew.
+    """Validate an expense claim against policy using the hierarchical crew."""
+    if not request.expense_type or not request.expense_type.strip():
+        raise HTTPException(status_code=400, detail="expense_type must not be empty")
+    if not request.business_purpose or not request.business_purpose.strip():
+        raise HTTPException(status_code=400, detail="business_purpose must not be empty")
+    if request.amount <= 0:
+        raise HTTPException(status_code=400, detail="amount must be greater than 0")
+    if request.policy_limit <= 0:
+        raise HTTPException(status_code=400, detail="policy_limit must be greater than 0")
 
-    TODOs:
-    1. Add minimal request validation for the required fields.
-    2. Call the service layer function to run the crew and get the decision text.
-    3. Map successful decisions into an ExpensePolicyResponse.
-    4. Convert service-level errors into HTTPException responses.
-
-    """
-    # TODO: Step 1 - Validate basic request fields
-    # Hint: Ensure no required field is empty before calling the service.
-
-    # TODO: Step 2 - Delegate to the service
-    # Hint: Call validate_expense_policy with the request model.
-
-    # TODO: Step 3 - Return a successful response
-    # Hint: Wrap the decision string in an ExpensePolicyResponse with success=True.
-
-    # TODO: Step 4 - Handle errors
-    # Hint: Convert ValueError to a 400 response and other errors to a 500 response.
-
-    raise NotImplementedError("This route is not yet implemented. Please complete the TODO steps above.")
+    try:
+        decision = validate_expense_policy(request)
+        return ExpensePolicyResponse(
+            success=True,
+            decision=decision,
+            message="Expense claim validated successfully",
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error validating expense: {e}")
 
 
 if __name__ == "__main__":
