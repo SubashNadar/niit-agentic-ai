@@ -3,31 +3,65 @@ from state.state import MarketResearchState
 from llm import llm_with_tools
 from tools.tools import search_web, calculate
 
+TOOLS = {"search_web": search_web, "calculate": calculate}
+
 
 def execution_node(state: MarketResearchState):
     """Execute the current step from the plan.
-    
-    TODO:
-    1. Safety check: if no plan or current_step > len(plan), set task_complete=True, return
-    2. Get step_info from state["plan"][current_step - 1], extract action, tool_name
-    3. Create exec_message = f"Execute this step: {action} using {tool_name}"
-    4. Invoke llm_with_tools.invoke(state["messages"] + [HumanMessage(content=exec_message)])
-    5. Append response to state["messages"]
-    6. If no response.tool_calls, append to execution_results and return
-    7. Get tool_call from response.tool_calls[0], invoke search_web or calculate
-    8. Append to execution_results: {"step": current_step, "action": action, "result": result}
-    9. Append ToolMessage(content=result, tool_call_id=tool_call["id"]) to messages
-    10. Return state
+
+    messages and execution_results use an operator.add reducer, so only
+    the new items are returned for them.
     """
-    # TODO: Step 1 - Safety check
-    # TODO: Step 2 - Get step info
-    # TODO: Step 3 - Create message
-    # TODO: Step 4 - Invoke LLM
-    # TODO: Step 5 - Add response to messages
-    # TODO: Step 6 - Handle no tool call
-    # TODO: Step 7 - Execute tool
-    # TODO: Step 8 - Store result
-    # TODO: Step 9 - Add ToolMessage
-    # TODO: Step 10 - Return state
-    
-    raise NotImplementedError("This method is not yet implemented. Please complete the TODO steps above.")
+    plan = state.get("plan", [])
+    current_step = state.get("current_step", 1)
+
+    # Step 1 - Safety check
+    if not plan or current_step > len(plan):
+        return {"task_complete": True}
+
+    # Step 2 - Get step info
+    step_info = plan[current_step - 1]
+    action = step_info.get("action", "")
+    tool_name = step_info.get("tool", "search_web")
+
+    # Step 3 - Create message
+    exec_message = f"Execute this step: {action} using {tool_name}"
+
+    # Step 4 - Invoke LLM
+    response = llm_with_tools.invoke(
+        state["messages"] + [HumanMessage(content=exec_message)]
+    )
+
+    # Step 5 - Add response to messages
+    new_messages = [response]
+
+    # Step 6 - Handle no tool call
+    if not response.tool_calls:
+        return {
+            "messages": new_messages,
+            "execution_results": [
+                {"step": current_step, "action": action, "result": response.content}
+            ],
+        }
+
+    # Step 7 - Execute tool
+    tool_call = response.tool_calls[0]
+    tool = TOOLS.get(tool_call["name"])
+    if tool is None:
+        result = f"Unknown tool: {tool_call['name']}"
+    else:
+        result = tool.invoke(tool_call["args"])
+
+    # Step 8 - Store result
+    execution_result = {"step": current_step, "action": action, "result": result}
+
+    # Step 9 - Add ToolMessage (every tool call needs a reply, or the next LLM call is rejected)
+    new_messages.append(ToolMessage(content=result, tool_call_id=tool_call["id"]))
+    for extra_call in response.tool_calls[1:]:
+        new_messages.append(ToolMessage(
+            content="Skipped: only one tool call is executed per step.",
+            tool_call_id=extra_call["id"],
+        ))
+
+    # Step 10 - Return state
+    return {"messages": new_messages, "execution_results": [execution_result]}

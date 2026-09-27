@@ -15,24 +15,47 @@ app = FastAPI(
 async def research(
     query: str = Query(..., description="Market research query")
 ):
-    """Run the graph-driven research workflow for a provided query.
-    
-    TODO:
-    1. If query.strip() is empty, return {"status": "error", "message": "Query cannot be empty"}
-    2. Initialize state: messages=[HumanMessage(content=query)], plan=[], current_step=1, execution_results=[], verification_status=[], task_complete=False, needs_replanning=False, replan_attempts=0
-    3. Use asyncio.wait_for(asyncio.to_thread(app_graph.invoke, state, {"recursion_limit": 25}), timeout=60)
-    4. Catch TimeoutError, return {"status": "timeout", "message": "Request timed out..."}
-    5. Catch Exception, return {"status": "error", "message": f"Execution error: {str(e)}"}
-    6. Return {"status": "success", "task_complete": result.get("task_complete", False), "plan": result["plan"], "execution_results": result["execution_results"], "verification_status": result["verification_status"]}
-    """
-    # TODO: Step 1 - Validate query
-    # TODO: Step 2 - Initialize state
-    # TODO: Step 3 - Invoke graph
-    # TODO: Step 4 - Handle timeout
-    # TODO: Step 5 - Handle exception
-    # TODO: Step 6 - Return success
-    
-    raise NotImplementedError("This method is not yet implemented. Please complete the TODO steps above.")
+    """Run the graph-driven research workflow for a provided query."""
+    # Step 1 - Validate query
+    if not query.strip():
+        return {"status": "error", "message": "Query cannot be empty"}
+
+    # Step 2 - Initialize state
+    state = {
+        "messages": [HumanMessage(content=query)],
+        "plan": [],
+        "current_step": 1,
+        "execution_results": [],
+        "verification_status": [],
+        "task_complete": False,
+        "needs_replanning": False,
+        "replan_attempts": 0,
+    }
+
+    # Step 3 - Invoke graph (in a thread so the blocking call doesn't stall the event loop)
+    try:
+        result = await asyncio.wait_for(
+            asyncio.to_thread(app_graph.invoke, state, {"recursion_limit": 25}),
+            timeout=60,
+        )
+    # Step 4 - Handle timeout
+    except asyncio.TimeoutError:
+        return {
+            "status": "timeout",
+            "message": "Request timed out after 60 seconds. Try a simpler or more specific query.",
+        }
+    # Step 5 - Handle exception
+    except Exception as e:
+        return {"status": "error", "message": f"Execution error: {str(e)}"}
+
+    # Step 6 - Return success
+    return {
+        "status": "success",
+        "task_complete": result.get("task_complete", False),
+        "plan": result["plan"],
+        "execution_results": result["execution_results"],
+        "verification_status": result["verification_status"],
+    }
 
 
 @app.get("/health")
