@@ -2,32 +2,61 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from state import DocumentationReflectionState
 from llm import llm
 
-# TODO: Implement generation_node
-# 
-# INSTRUCTIONS:
-# 1. Get the task description from state["task_description"]
-# 
-# 2. Create a prompt for the LLM that:
-#    - Acts as an expert technical writer
-#    - Asks to generate a README.md for the provided Python code
-#    - Requires sections: Overview, Installation, Usage, API Documentation
-#    - Enforces markdown format
-# 
-# 3. Invoke the LLM:
-#    - Use `llm.invoke([SystemMessage(...), HumanMessage(...)])`
-# 
-# 4. Process the response:
-#    - Extract the content
-#    - Clean up any markdown code blocks if necessary (e.g. remove ```markdown ... ```)
-# 
-# 5. Connect to the graph:
-#    - Update state["draft_output"] with the generated documentation
-#    - Initialize state["iteration_count"] to 0 (or reset it)
-#    - Set state["output_approved"] to False
-# 
-# 6. Return the updated state
+
+def clean_markdown_fences(content: str) -> str:
+    """Strip a wrapping ```markdown / ```md / ``` code fence if the LLM added one."""
+    content = content.strip()
+    if content.startswith("```markdown"):
+        content = content[len("```markdown"):]
+    elif content.startswith("```md"):
+        content = content[len("```md"):]
+    elif content.startswith("```"):
+        content = content[3:]
+    if content.endswith("```"):
+        content = content[:-3]
+    return content.strip()
+
 
 def generation_node(state: DocumentationReflectionState):
     """Generate initial technical documentation."""
-    # TODO: Implement generation logic
-    return state
+    task_description = state["task_description"]
+
+    system_prompt = (
+        "You are an expert technical writer who creates clear, comprehensive "
+        "documentation for Python code. Write in beginner-friendly language, "
+        "explain technical terms when first used, and always output valid Markdown."
+    )
+
+    human_prompt = f"""Generate a complete README.md for the following Python code.
+
+The README must include these sections:
+1. **Overview** - what the code does and why it is useful
+2. **Installation** - requirements and setup steps
+3. **Usage** - practical, runnable usage examples with code blocks
+4. **API Documentation** - every public function/class with parameters, types, return values, and raised exceptions
+
+Guidelines:
+- Use beginner-friendly language
+- Include at least one complete, working example
+- Mention edge cases and error handling where relevant
+- Output ONLY the Markdown content of the README (do not wrap it in a code fence)
+
+Python code:
+```python
+{task_description}
+```"""
+
+    response = llm.invoke([
+        SystemMessage(content=system_prompt),
+        HumanMessage(content=human_prompt),
+    ])
+
+    documentation = clean_markdown_fences(response.content)
+
+    # Return only the updated fields; LangGraph merges them into the state.
+    return {
+        "draft_output": documentation,
+        "iteration_count": 0,
+        "output_approved": False,
+        "messages": [response],
+    }
