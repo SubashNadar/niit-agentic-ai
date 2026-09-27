@@ -35,17 +35,15 @@ def get_account_info(account_id: str) -> str:
     
     Returns:
         A string with account type, balance, and interest rate
-    
-    TODO:
-    1. Get account from ACCOUNT_DB using account_id.upper() as key
-    2. If account not found, return f"Account {account_id} not found."
-    3. If found, return formatted string with:
-       - Account Type: {account_type}
-       - Balance: ₹{balance:,} (formatted with commas)
-       - Interest Rate: {interest_rate}%
     """
-    # TODO: Implement get_account_info logic
-    return ""
+    account = ACCOUNT_DB.get(account_id.upper())
+    if not account:
+        return f"Account {account_id} not found."
+    return (
+        f"Account Type: {account['account_type']}, "
+        f"Balance: ₹{account['balance']:,}, "
+        f"Interest Rate: {account['interest_rate']}%"
+    )
 
 @tool
 def calculate(expression: str) -> str:
@@ -63,12 +61,9 @@ def calculate(expression: str) -> str:
     
     Returns:
         The computed result as a string
-    
-    TODO:
-    1. Use try-except block to safely evaluate the expression
-    2. Use eval(expression) to compute the result
-    3. Return f"Result: {result}"
-    4. If exception occurs, return f"Error calculating: {str(e)}"
     """
-    # TODO: Implement calculate logic
-    return ""
+    try:
+        result = eval(expression)
+        return f"Result: {result}"
+    except Exception as e:
+        return f"Error calculating: {str(e)}"
