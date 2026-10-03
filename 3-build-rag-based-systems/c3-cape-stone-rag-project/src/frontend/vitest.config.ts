@@ -58,5 +58,11 @@ export default defineConfig({
     globals: true,
     setupFiles: ["../../tests/frontend/setup/vitest-setup.ts"],
     include: ["../../tests/frontend/**/*.{test,spec}.{ts,tsx}"],
+    coverage: {
+      provider: "v8",
+      reporter: ["text", "html"],
+      include: ["app/**/*.{ts,tsx}", "components/**/*.{ts,tsx}", "lib/**/*.{ts,tsx}"],
+      exclude: ["**/*.d.ts"],
+    },
   },
 });

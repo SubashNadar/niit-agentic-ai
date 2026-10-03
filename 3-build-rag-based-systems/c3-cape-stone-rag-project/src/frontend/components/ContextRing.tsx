@@ -71,7 +71,7 @@ export function ContextRing({
 
       <div
         role="tooltip"
-        className="pointer-events-none absolute bottom-[calc(100%+10px)] left-1/2 z-20 w-56 -translate-x-1/2 rounded-xl border border-border-strong bg-surface p-3.5 shadow-lg opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-visible:pointer-events-auto group-focus-visible:opacity-100"
+        className="pointer-events-none absolute bottom-[calc(100%+10px)] left-0 z-20 w-56 rounded-xl border border-border-strong bg-surface p-3.5 shadow-lg opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-visible:pointer-events-auto group-focus-visible:opacity-100"
       >
         <div className="mb-2 flex items-baseline justify-between text-xs font-bold text-ink">
           <span>Session context</span>

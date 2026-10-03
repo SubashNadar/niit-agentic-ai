@@ -22,7 +22,7 @@ import {
   type UploadItem,
 } from "@/lib/chat-session";
 import type { TraceEntry } from "./PipelineTraceFeed";
-import type { ConversationMessage, Guard, Paper, Skill } from "@/lib/types";
+import type { ConversationMessage, Guard, Paper, Skill, SSEEvent } from "@/lib/types";
 import { ChatThread } from "./ChatThread";
 import { SessionRail } from "./SessionRail";
 import { ContextRing } from "./ContextRing";
@@ -73,6 +73,20 @@ export function ChatWorkspace() {
   const [mentionHighlight, setMentionHighlight] = useState(0);
 
   const abortRef = useRef<AbortController | null>(null);
+  // Smooths bursty backend token delivery into a steady, human-paced reveal.
+  // Real delivery is bursty for two independent reasons: the offline stub
+  // fallback (llm_client.py's `_stub_tokens`) yields every "token" with zero
+  // artificial delay, and a reasoning-style Azure deployment withholds all
+  // visible content while it spends its budget on hidden reasoning tokens,
+  // then flushes the whole answer in one go. Either way the raw SSE arrival
+  // times look identical to the user: an empty bubble that suddenly pops
+  // full. `pendingAnswerRef`/`pendingDoneRef` queue what's arrived but not
+  // yet shown; `scheduleReveal` drains it at a constant chars/sec.
+  const pendingAnswerRef = useRef<Map<string, string>>(new Map());
+  const pendingDoneRef = useRef<Map<string, Extract<SSEEvent, { event: "done" }>["data"]>>(
+    new Map(),
+  );
+  const revealFrameRef = useRef<Map<string, number>>(new Map());
   const fileInputRef = useRef<HTMLInputElement>(null);
   const queryInputRef = useRef<HTMLInputElement>(null);
   const auth0 = useOptionalAuth0();
@@ -133,6 +147,14 @@ export function ChatWorkspace() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated]);
+
+  // Cancel any in-flight reveal animation on unmount so it never calls
+  // setState after the component is gone.
+  useEffect(() => {
+    return () => {
+      revealFrameRef.current.forEach((raf) => cancelAnimationFrame(raf));
+    };
+  }, []);
 
   // Load this browser session's existing uploads (if any) on mount — they outlive
   // conversation-thread handovers, so they may already exist from before this page
@@ -310,6 +332,87 @@ export function ChatWorkspace() {
       ]);
   }
 
+  function updateExchangeById(id: string, updater: (ex: Exchange) => Exchange) {
+    setExchanges((prev) => prev.map((ex) => (ex.id === id ? updater(ex) : ex)));
+  }
+
+  /** Cancels a running reveal loop for `id`. When `flush` is true, any text that
+   * arrived but hadn't been revealed yet (and a queued `done` payload, if any)
+   * is applied immediately instead of discarded — used on abort/error/archive so
+   * received text is never silently lost, only the animation is skipped. */
+  function stopReveal(id: string, flush: boolean) {
+    const raf = revealFrameRef.current.get(id);
+    if (raf !== undefined) cancelAnimationFrame(raf);
+    revealFrameRef.current.delete(id);
+    const leftover = pendingAnswerRef.current.get(id);
+    const doneData = pendingDoneRef.current.get(id);
+    pendingAnswerRef.current.delete(id);
+    pendingDoneRef.current.delete(id);
+    if (flush && (leftover || doneData)) {
+      updateExchangeById(id, (ex) => ({
+        ...ex,
+        answer: ex.answer + (leftover ?? ""),
+        ...(doneData
+          ? {
+              status: "done" as const,
+              finalConfidence: doneData.final_confidence,
+              answerMode: doneData.answer_mode,
+              contextTokens: doneData.context_tokens,
+              guardrails: doneData.guardrails,
+            }
+          : {}),
+      }));
+    }
+  }
+
+  /** Reveals buffered token text at a steady pace (chars/sec) using real elapsed
+   * time, instead of dumping it the instant it arrives — so a burst that lands
+   * all at once still reads like a smooth, one-by-one stream. Keeps running
+   * until the buffer is empty AND a `done` event has arrived, then applies the
+   * deferred done-state update (confidence/answer mode/guardrails) so those
+   * never appear before the text they describe has finished animating in. */
+  function scheduleReveal(id: string) {
+    if (revealFrameRef.current.has(id)) return;
+    const REVEAL_CHARS_PER_SEC = 320;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const dt = now - last;
+      last = now;
+      const pending = pendingAnswerRef.current.get(id) ?? "";
+      if (pending.length > 0) {
+        const take = Math.max(1, Math.round((REVEAL_CHARS_PER_SEC * dt) / 1000));
+        const chunk = pending.slice(0, take);
+        const rest = pending.slice(take);
+        if (rest) pendingAnswerRef.current.set(id, rest);
+        else pendingAnswerRef.current.delete(id);
+        updateExchangeById(id, (ex) => ({ ...ex, answer: ex.answer + chunk }));
+      }
+      const stillPending = pendingAnswerRef.current.has(id);
+      const doneData = pendingDoneRef.current.get(id);
+      if (!stillPending && doneData) {
+        pendingDoneRef.current.delete(id);
+        updateExchangeById(id, (ex) => ({
+          ...ex,
+          status: "done",
+          finalConfidence: doneData.final_confidence,
+          answerMode: doneData.answer_mode,
+          contextTokens: doneData.context_tokens,
+          guardrails: doneData.guardrails,
+        }));
+        revealFrameRef.current.delete(id);
+        return;
+      }
+      if (!stillPending) {
+        // Nothing left to show and no `done` yet — pause; the next "token" or
+        // "done" event calls scheduleReveal again.
+        revealFrameRef.current.delete(id);
+        return;
+      }
+      revealFrameRef.current.set(id, requestAnimationFrame(tick));
+    };
+    revealFrameRef.current.set(id, requestAnimationFrame(tick));
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = query.trim();
@@ -323,6 +426,7 @@ export function ChatWorkspace() {
     const streamStart = performance.now();
     let wroteAnswerLine = false;
     let citationLineCount = 0;
+    let receivedDone = false;
 
     setExchanges((prev) => [...prev, newExchange(trimmed, id)]);
     setQuery("");
@@ -389,7 +493,11 @@ export function ChatWorkspace() {
             });
             break;
           case "token":
-            updateExchange((ex) => ({ ...ex, answer: ex.answer + event.data.text }));
+            pendingAnswerRef.current.set(
+              id,
+              (pendingAnswerRef.current.get(id) ?? "") + event.data.text,
+            );
+            scheduleReveal(id);
             if (!wroteAnswerLine) {
               wroteAnswerLine = true;
               pushTrace({
@@ -438,14 +546,12 @@ export function ChatWorkspace() {
             });
             break;
           case "done":
-            updateExchange((ex) => ({
-              ...ex,
-              status: "done",
-              finalConfidence: event.data.final_confidence,
-              answerMode: event.data.answer_mode,
-              contextTokens: event.data.context_tokens,
-              guardrails: event.data.guardrails,
-            }));
+            receivedDone = true;
+            // Deferred to scheduleReveal's finalize step so status/confidence/
+            // guardrails never land before the answer text they describe has
+            // finished animating in — see the reveal-buffer comment above.
+            pendingDoneRef.current.set(id, event.data);
+            scheduleReveal(id);
             pushTrace({
               id: "done",
               icon: "check",
@@ -457,8 +563,15 @@ export function ChatWorkspace() {
       }
       // Defensive: every real route ends with a `done` event, but never leave
       // an exchange stuck showing a spinner if the stream just ends quietly.
-      updateExchange((ex) => (ex.status === "streaming" ? { ...ex, status: "done" } : ex));
+      // Skip this when a real `done` arrived — that case is handled by
+      // scheduleReveal once the buffered text finishes revealing.
+      if (!receivedDone) {
+        updateExchange((ex) => (ex.status === "streaming" ? { ...ex, status: "done" } : ex));
+      }
     } catch (err) {
+      // Never drop text that actually arrived — flush whatever was buffered
+      // but not yet animated in before surfacing the error (or discarding on abort).
+      stopReveal(id, true);
       if (controller.signal.aborted) return;
       const message =
         err instanceof ApiError
@@ -469,11 +582,33 @@ export function ChatWorkspace() {
   }
 
   function handleStartNewSession() {
-    if (exchanges.length > 0) {
+    // Compute the flush locally rather than via stopReveal's setState path —
+    // the archived snapshot below reads `exchanges` synchronously, before a
+    // queued state update from stopReveal(..., true) would land.
+    const flushed = exchanges.map((ex) => {
+      const leftover = pendingAnswerRef.current.get(ex.id);
+      const doneData = pendingDoneRef.current.get(ex.id);
+      stopReveal(ex.id, false);
+      if (!leftover && !doneData) return ex;
+      return {
+        ...ex,
+        answer: ex.answer + (leftover ?? ""),
+        ...(doneData
+          ? {
+              status: "done" as const,
+              finalConfidence: doneData.final_confidence,
+              answerMode: doneData.answer_mode,
+              contextTokens: doneData.context_tokens,
+              guardrails: doneData.guardrails,
+            }
+          : {}),
+      };
+    });
+    if (flushed.length > 0) {
       setArchivedSessions((prev) => [
         {
           id: `sess-${sessionCounter++}`,
-          exchanges,
+          exchanges: flushed,
           archivedAt: Date.now(),
           reason: "handover",
         },

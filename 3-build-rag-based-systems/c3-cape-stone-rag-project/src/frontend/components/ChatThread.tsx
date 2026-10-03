@@ -1,4 +1,5 @@
-import { Database, Info, MessagesSquare } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, Database, Info, MessagesSquare } from "lucide-react";
 import type { Exchange } from "@/lib/chat-session";
 import type { Route, AnswerMode } from "@/lib/types";
 import { PipelineTraceFeed } from "./PipelineTraceFeed";
@@ -39,6 +40,8 @@ function ExchangeBubbles({
   selected: boolean;
   onInspect: (exchangeId: string, tab: DockTab) => void;
 }) {
+  const [sourcesExpanded, setSourcesExpanded] = useState(false);
+  const [guardsExpanded, setGuardsExpanded] = useState(false);
   const isStreaming = exchange.status === "streaming";
   const hasFlags = exchange.guardrailFlags.length > 0;
   const unverifiedCount = exchange.citations.filter(
@@ -91,10 +94,44 @@ function ExchangeBubbles({
           />
 
           {exchange.sources.length > 0 && (
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {exchange.sources.map((s, i) => (
-                <SourceCard key={`${s.paper_id}-${i}`} source={s} />
-              ))}
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                data-testid="sources-toggle"
+                aria-expanded={sourcesExpanded}
+                onClick={() => setSourcesExpanded((v) => !v)}
+                className="flex w-fit items-center gap-1.5 rounded-full border border-border bg-surface px-2 py-1 transition-colors hover:border-border-strong hover:bg-accent-soft"
+              >
+                <span className="flex -space-x-1.5" aria-hidden="true">
+                  {exchange.sources.slice(0, 4).map((s, i) => (
+                    <span
+                      key={`${s.paper_id}-${i}`}
+                      title={s.title}
+                      className="flex h-5 w-5 items-center justify-center rounded-full border border-border bg-surface-2 text-[11px]"
+                    >
+                      📄
+                    </span>
+                  ))}
+                </span>
+                <span className="font-[family-name:var(--font-mono)] text-[10px] font-bold uppercase tracking-widest text-ink-soft">
+                  {exchange.sources.length} source{exchange.sources.length === 1 ? "" : "s"}
+                </span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className={`h-3 w-3 text-ink-faint transition-transform ${sourcesExpanded ? "rotate-180" : ""}`}
+                />
+              </button>
+
+              {sourcesExpanded && (
+                <div
+                  data-testid="sources-expanded"
+                  className="grid grid-cols-1 gap-2.5 sm:grid-cols-2"
+                >
+                  {exchange.sources.map((s, i) => (
+                    <SourceCard key={`${s.paper_id}-${i}`} source={s} />
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -127,12 +164,24 @@ function ExchangeBubbles({
                   </span>
                 </div>
               )}
-              <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-ink">
-                {exchange.answer}
-                {isStreaming && exchange.answer.length > 0 && (
-                  <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-accent align-text-bottom" />
-                )}
-              </p>
+              {exchange.answer.length > 0 ? (
+                <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-ink">
+                  {exchange.answer}
+                  {isStreaming && (
+                    <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-accent align-text-bottom" />
+                  )}
+                </p>
+              ) : (
+                <div
+                  className="flex items-center gap-1.5 py-0.5"
+                  data-testid="answer-thinking"
+                  aria-label="Generating answer"
+                >
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-accent [animation-delay:-0.3s]" />
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-accent [animation-delay:-0.15s]" />
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-accent" />
+                </div>
+              )}
             </div>
           )}
 
@@ -160,36 +209,49 @@ function ExchangeBubbles({
             </div>
           )}
 
-          {exchange.citations.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {exchange.citations.map((c, i) => (
-                <CitationBadge
-                  key={`${c.nodeId}-${i}`}
-                  index={i + 1}
-                  claim={c.claim}
-                  nodeId={c.nodeId}
-                  status={c.status}
-                />
-              ))}
-            </div>
-          )}
-
           {(exchange.citations.length > 0 || hasFlags) && (
-            <div className={`rounded-xl border p-3 text-xs ${hasFlags ? "border-warn bg-warn-soft" : "border-good bg-good-soft"}`}>
-              <div className="flex items-center justify-between">
-                <span
-                  className={`font-[family-name:var(--font-mono)] font-bold uppercase tracking-wide ${hasFlags ? "text-warn" : "text-good"}`}
-                >
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                data-testid="guards-toggle"
+                aria-expanded={guardsExpanded}
+                onClick={() => setGuardsExpanded((v) => !v)}
+                className={`flex w-fit items-center gap-1.5 rounded-full border px-2 py-1 text-xs transition-colors ${
+                  hasFlags
+                    ? "border-warn bg-warn-soft text-warn hover:opacity-90"
+                    : "border-good bg-good-soft text-good hover:opacity-90"
+                }`}
+              >
+                <span aria-hidden="true">{hasFlags ? "⚠️" : "✅"}</span>
+                <span className="font-[family-name:var(--font-mono)] font-bold uppercase tracking-wide">
                   {hasFlags
                     ? `${exchange.guardrailFlags.length} guardrail flag${exchange.guardrailFlags.length === 1 ? "" : "s"} raised`
                     : "All guardrail checks passed"}
                 </span>
                 {unverifiedCount > 0 && (
-                  <span className="font-[family-name:var(--font-mono)] text-warn">
-                    {unverifiedCount} unverified
+                  <span className="font-[family-name:var(--font-mono)]">
+                    · {unverifiedCount} unverified
                   </span>
                 )}
-              </div>
+                <ChevronDown
+                  aria-hidden="true"
+                  className={`h-3 w-3 transition-transform ${guardsExpanded ? "rotate-180" : ""}`}
+                />
+              </button>
+
+              {guardsExpanded && exchange.citations.length > 0 && (
+                <div className="flex flex-wrap gap-2" data-testid="guards-expanded">
+                  {exchange.citations.map((c, i) => (
+                    <CitationBadge
+                      key={`${c.nodeId}-${i}`}
+                      index={i + 1}
+                      claim={c.claim}
+                      nodeId={c.nodeId}
+                      status={c.status}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
           )}
 

@@ -39,6 +39,9 @@ describe("ChatWorkspace", () => {
       expect(badge).toHaveTextContent("82%");
     });
 
+    // Sources render as a compact chip by default (Perplexity-style) — expand
+    // it to reveal the actual source card with its title.
+    fireEvent.click(await screen.findByTestId("sources-toggle"));
     expect(
       await screen.findByText("Attention Is All You Need"),
     ).toBeInTheDocument();
@@ -128,6 +131,13 @@ describe("ChatWorkspace", () => {
 
     submitQuery("What is self-attention?");
     await waitFor(() => expect(screen.getAllByTestId("exchange")).toHaveLength(1));
+
+    // Wait for the first exchange to actually finish (not just for its last SSE
+    // byte to arrive) before sending a follow-up: the reveal-buffer fix keeps
+    // `isStreaming` true until the answer text has finished animating in, so a
+    // second submit while that's still in flight would be a no-op — matching
+    // real chat UIs that block sending until the previous answer is done.
+    await screen.findByTestId("final-confidence");
 
     submitQuery("How does it scale with sequence length?");
     await waitFor(() => expect(screen.getAllByTestId("exchange")).toHaveLength(2));
