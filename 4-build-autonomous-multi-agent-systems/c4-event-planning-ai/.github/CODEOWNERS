@@ -1,0 +1,21 @@
+# Replace the placeholder handles with your GitHub usernames before enabling branch protection.
+# Every PR needs approval from the owner of each path it touches.
+
+# Default owners for anything not listed below.
+*                       @OWNER_A @OWNER_B
+
+# Workstream A: backend, planning agents, persistence, billing, deployment.
+/src/                   @OWNER_A
+/migrations/            @OWNER_A
+/tests/                 @OWNER_A
+/Dockerfile             @OWNER_A
+/docker-compose.yml     @OWNER_A
+
+# Workstream B: frontend and design.
+/web/                   @OWNER_B
+/docs/DESIGN.md         @OWNER_B
+
+# Shared: CI and the docs both workstreams depend on.
+/.github/               @OWNER_A @OWNER_B
+/docs/PLAN.md           @OWNER_A @OWNER_B
+/docs/DEPLOY.md         @OWNER_A
