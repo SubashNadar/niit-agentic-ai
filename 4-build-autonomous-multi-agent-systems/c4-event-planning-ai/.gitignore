@@ -1,0 +1,15 @@
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+*.egg-info/
+build/
+dist/
+*.db
+web/node_modules/
+web/dist/
+web/.env.local
+*.log
+.claude/
+.agents/
