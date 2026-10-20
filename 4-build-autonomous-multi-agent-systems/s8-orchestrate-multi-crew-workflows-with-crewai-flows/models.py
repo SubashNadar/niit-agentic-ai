@@ -1,26 +1,28 @@
 from pydantic import BaseModel, Field
 from typing import Optional
 
-# TODO: Step 1 - Define ResumeFlowState BaseModel
-# Hint: This model holds the internal state of the flow (inputs and outputs).
+# Step 1 - Flow state: holds the inputs and outputs of a single screening run.
 class ResumeFlowState(BaseModel):
     """Flow state model for resume screening."""
-    # TODO: Add state fields
-    # Hint: candidate_name, resume_text, applying_for, classified_role, justification, evaluator_role
-    pass
+    candidate_name: str = Field(default="", description="Name of the candidate")
+    resume_text: str = Field(default="", description="Raw resume text")
+    applying_for: str = Field(default="", description="Role the candidate is applying for")
+    classified_role: str = Field(default="", description="Role inferred from the resume")
+    justification: str = Field(default="", description="Evaluator feedback")
+    evaluator_role: str = Field(default="", description="Title of the evaluator that ran")
 
-# TODO: Step 2 - Define ResumeRequest BaseModel
-# Hint: This is the input payload for the API endpoint.
+# Step 2 - API input payload.
 class ResumeRequest(BaseModel):
     """Request model for resume screening."""
-    # TODO: Add request fields
-    # Hint: candidate_name, resume_text, applying_for (all strings)
-    pass
+    candidate_name: str = Field(..., min_length=1, description="Candidate's full name")
+    resume_text: str = Field(..., min_length=1, description="Full text of the resume")
+    applying_for: str = Field(..., min_length=1, description="Position being applied for")
 
-# TODO: Step 3 - Define ResumeResponse BaseModel
-# Hint: This is the structured response returned by the API.
+# Step 3 - Structured API response.
 class ResumeResponse(BaseModel):
     """Response model for resume screening."""
-    # TODO: Add response fields
-    # Hint: success, candidate_name, classified_role, evaluator, feedback
-    pass
+    success: bool
+    candidate_name: str
+    classified_role: Optional[str] = None
+    evaluator: Optional[str] = None
+    feedback: Optional[str] = None
