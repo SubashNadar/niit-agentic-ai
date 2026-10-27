@@ -1,14 +1,14 @@
 model_list:
-  # Simple tier: local Ollama model
+  # Simple Tier model (Ollama)
   - model_name: simple-agent
     litellm_params:
       model: ollama/llama3.2
-      api_base: http://localhost:11434
+      api_base: "http://localhost:11434"
 
-  # Complex tier: Azure OpenAI deployment (credentials come from .env)
+  # Complex Tier model (Azure OpenAI)
   - model_name: complex-agent
     litellm_params:
-      model: azure/gpt-chat-latest
+      model: azure/gpt-4o-mini
       api_base: os.environ/AZURE_OPENAI_ENDPOINT
       api_key: os.environ/AZURE_OPENAI_API_KEY
       api_version: os.environ/AZURE_OPENAI_API_VERSION

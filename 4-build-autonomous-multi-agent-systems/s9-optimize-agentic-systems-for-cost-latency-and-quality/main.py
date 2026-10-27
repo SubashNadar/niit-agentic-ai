@@ -1,8 +1,8 @@
 import os
 import uvicorn
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
-from openai import AsyncOpenAI
+from pydantic import BaseModel
+from openai import OpenAI
 from dotenv import load_dotenv
 from router import assess_complexity
 
@@ -12,43 +12,65 @@ load_dotenv()
 # LiteLLM already handles the model routing via config
 LITELLM_GATEWAY_URL = "http://localhost:4000/v1"
 
-client = AsyncOpenAI(
-    base_url=LITELLM_GATEWAY_URL,
-    api_key=os.getenv("LITELLM_API_KEY", "sk-local-dev"),
-)
+# Initialize the OpenAI client pointing to the LiteLLM Gateway
+client = OpenAI(api_key=os.getenv("LITELLM_API_KEY", "local-testing-key"), base_url=LITELLM_GATEWAY_URL)
 
 app = FastAPI(title="Support Gateway Router")
 
 # ---------- Schema ----------
+# Define the Pydantic model for the incoming request (TicketRequest)
+# It should ONLY take a 'description' field.
 class TicketRequest(BaseModel):
-    description: str = Field(..., min_length=1)
+    description: str
 
 # ---------- Core Logic ----------
 
 @app.post("/resolve")
 async def resolve_ticket(ticket: TicketRequest):
-    complexity = assess_complexity(ticket.description)
-    model_tier = "complex-agent" if complexity == "complex" else "simple-agent"
+    """
+    TASK 2: Implement the Gateway Router Logic.
+
+    Steps:
+    1. Call the 'assess_complexity' function from router.py.
+    2. Determine which model tier to use:
+       - complexity == "complex" -> "complex-agent"
+       - complexity == "simple"  -> "simple-agent"
+    3. Call the LiteLLM Gateway via the OpenAI client.
+    4. Return the resolution and the routing metadata.
+    """
+
+    # Step 1: Assess ticket complexity using heuristics
+    complexity_assessment = assess_complexity(ticket.description)
+
+    # Step 2: Determine which model tier to use based on complexity
+    routed_model_tier = "complex-agent" if complexity_assessment == "complex" else "simple-agent"
 
     try:
-        response = await client.chat.completions.create(
-            model=model_tier,
+        # Step 3: Call the LiteLLM Gateway via the OpenAI client
+        response = client.chat.completions.create(
+            model=routed_model_tier,
             messages=[
                 {
                     "role": "system",
-                    "content": "You are a professional customer support assistant. Provide helpful and concise resolutions.",
+                    "content": "You are a professional customer support assistant. Provide helpful and concise resolutions."
                 },
-                {"role": "user", "content": ticket.description},
-            ],
+                {
+                    "role": "user",
+                    "content": ticket.description
+                }
+            ]
         )
+
+        # Step 4: Extract the resolution and return it with the routing metadata
+        resolution = response.choices[0].message.content
+
+        return {
+            "complexity_assessment": complexity_assessment,
+            "routed_model_tier": routed_model_tier,
+            "resolution": resolution
+        }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Gateway Error: {str(e)}")
-
-    return {
-        "complexity_assessment": complexity,
-        "routed_model_tier": model_tier,
-        "resolution": response.choices[0].message.content,
-    }
 
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=8000)
