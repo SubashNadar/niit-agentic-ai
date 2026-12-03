@@ -1,0 +1,43 @@
+services:
+  - type: web
+    name: researchhub-backend
+    runtime: docker
+    dockerfilePath: ./src/backend/Dockerfile
+    dockerContext: ./src/backend
+    plan: starter
+    healthCheckPath: /health
+    # Migrations run once per deploy, before traffic is routed to the new instance —
+    # keeps the container CMD focused on serving (see docker-compose.yml for why the
+    # local-dev CMD runs migrations inline while this does not).
+    preDeployCommand: uv run alembic upgrade head
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: researchhub-db
+          property: connectionString
+      - key: AZURE_OPENAI_API_KEY
+        sync: false
+      - key: AZURE_OPENAI_ENDPOINT
+        sync: false
+      - key: AZURE_OPENAI_API_VERSION
+        value: "2024-06-01"
+      - key: AZURE_OPENAI_EMBEDDING_DEPLOYMENT
+        value: text-embedding-3-small
+      - key: AZURE_OPENAI_CHAT_DEPLOYMENT
+        value: gpt-4o-mini
+      - key: MCP_SERVER_URL
+        sync: false
+      - key: CORS_ALLOW_ORIGINS
+        # JSON array (pydantic-settings parses list[str] env vars as JSON) — replace with
+        # the real Vercel production domain once it's known. Preview deployments are
+        # already covered separately by the *.vercel.app regex in app/main.py.
+        value: '["https://researchhub.vercel.app"]'
+
+databases:
+  - name: researchhub-db
+    plan: starter
+    # Render's managed Postgres 16 image is pgvector-compatible; the `vector` extension
+    # itself is enabled by alembic/versions/0002_pgvector_chunks.py's
+    # `CREATE EXTENSION IF NOT EXISTS vector;`, run via preDeployCommand above — never a
+    # manual dashboard step that could be forgotten on a fresh environment.
+    postgresMajorVersion: "16"

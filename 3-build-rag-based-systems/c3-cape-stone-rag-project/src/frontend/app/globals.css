@@ -1,0 +1,122 @@
+@import "tailwindcss";
+
+/*
+ * "Graphite" theme — specs/004-graphite-workspace-redesign, supersedes "Broadsheet".
+ * Fixed dark workspace identity (one theme for every visitor, no light/dark
+ * OS-preference switch): near-black graphite panels, one confident vermillion-orange
+ * accent, warm off-white ink, Sora for display type, IBM Plex Sans for body/UI,
+ * JetBrains Mono for data/mono. Route badges keep distinct hues since that
+ * color-coding carries real information (which retrieval path answered the query).
+ */
+
+:root {
+  --color-bg: #0e0e10;
+  --color-surface: #161618;
+  --color-surface-2: #1c1c1f;
+  --color-border: #2a2a2e;
+  --color-border-strong: #35353b;
+
+  --color-ink: #f4f3f1;
+  --color-ink-soft: #a09c96;
+  --color-ink-faint: #64615c;
+
+  --color-accent: #f0883e;
+  --color-accent-ink: #1a0f06;
+  --color-accent-soft: rgba(240, 136, 62, 0.14);
+
+  --color-good: #45c78a;
+  --color-good-soft: rgba(69, 199, 138, 0.14);
+  --color-warn: #e8b44a;
+  --color-warn-soft: rgba(232, 180, 74, 0.14);
+  --color-bad: #e5615f;
+  --color-bad-soft: rgba(229, 97, 95, 0.14);
+
+  --color-route-rag: #f0883e;
+  --color-route-rag-soft: rgba(240, 136, 62, 0.14);
+  --color-route-sql: #4fbfa8;
+  --color-route-sql-soft: rgba(79, 191, 168, 0.14);
+  --color-route-hybrid: #a78bfa;
+  --color-route-hybrid-soft: rgba(167, 139, 250, 0.14);
+  --color-route-clarify: #e8b44a;
+  --color-route-clarify-soft: rgba(232, 180, 74, 0.14);
+}
+
+@theme inline {
+  --color-bg: var(--color-bg);
+  --color-surface: var(--color-surface);
+  --color-surface-2: var(--color-surface-2);
+  --color-border: var(--color-border);
+  --color-border-strong: var(--color-border-strong);
+  --color-ink: var(--color-ink);
+  --color-ink-soft: var(--color-ink-soft);
+  --color-ink-faint: var(--color-ink-faint);
+  --color-accent: var(--color-accent);
+  --color-accent-ink: var(--color-accent-ink);
+  --color-accent-soft: var(--color-accent-soft);
+  --color-good: var(--color-good);
+  --color-good-soft: var(--color-good-soft);
+  --color-warn: var(--color-warn);
+  --color-warn-soft: var(--color-warn-soft);
+  --color-bad: var(--color-bad);
+  --color-bad-soft: var(--color-bad-soft);
+  --color-route-rag: var(--color-route-rag);
+  --color-route-rag-soft: var(--color-route-rag-soft);
+  --color-route-sql: var(--color-route-sql);
+  --color-route-sql-soft: var(--color-route-sql-soft);
+  --color-route-hybrid: var(--color-route-hybrid);
+  --color-route-hybrid-soft: var(--color-route-hybrid-soft);
+  --color-route-clarify: var(--color-route-clarify);
+  --color-route-clarify-soft: var(--color-route-clarify-soft);
+
+  --font-sans: var(--font-ibm-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, "SFMono-Regular", monospace;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+/* Graphite-themed scrollbars — the default OS scrollbar (light track/thumb)
+ * reads as a foreign element against the near-black panels everywhere it
+ * shows up (dev-tools dock, dropdowns, chat thread, papers table). */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--color-border-strong);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-ink-faint);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Settings' typeface picker (FR-016) — the only per-user visual choice this theme
+ * ships, since the color palette itself is fixed (see AppShell/SettingsPanel). */
+[data-body-font="mono"] body {
+  font-family: var(--font-mono);
+}
+
+/* A thin low-opacity divider, used between list rows and panel sections. */
+.rule {
+  border-top: 1px solid var(--color-ink);
+  opacity: 0.18;
+}

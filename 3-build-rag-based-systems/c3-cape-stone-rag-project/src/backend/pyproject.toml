@@ -1,0 +1,44 @@
+[project]
+name = "researchhub-backend"
+version = "0.1.0"
+description = "Add your description here"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.19.1",
+    "fastapi>=0.141.1",
+    "httpx>=0.28.1",
+    "llama-index-core>=0.14.24",
+    "openai>=2.54.0",
+    "pgvector>=0.5.0",
+    "psycopg[binary]>=3.3.4",
+    "pydantic>=2",
+    "pdfplumber>=0.11.7",
+    "pydantic-settings>=2.15.0",
+    "pyjwt[crypto]>=2.10.1",
+    "pymupdf>=1.26.4",
+    "python-dotenv>=1.2.3",
+    "python-multipart>=0.0.20",
+    "sqlalchemy>=2.0",
+    "uvicorn[standard]>=0.52.4",
+    "langfuse>=4.15.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+    "pytest-cov",
+    "ruff",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["../../tests/backend"]
+markers = ["db: requires a reachable Postgres database (auto-skipped otherwise, see conftest.py)"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
