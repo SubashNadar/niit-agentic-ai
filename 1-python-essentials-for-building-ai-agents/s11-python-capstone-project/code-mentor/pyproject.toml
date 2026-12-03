@@ -1,0 +1,29 @@
+[project]
+name = "code-mentor"
+version = "1.0.0"
+description = "AI pair programmer API — code explanations, debugging, and best practices"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "requests>=2.32.0",
+    "python-dotenv>=1.0.0",
+    "pydantic>=2.9.0",
+    "pydantic-settings>=2.6.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+    "httpx>=0.27.0",
+    "pytest-cov>=7.1.0",
+    "pylint>=2.17.0",  # added for static analysis / linting
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

@@ -1,0 +1,109 @@
+
+{
+  "base_url": "http://127.0.0.1:8000",
+  "text_requests": [
+    {
+      "name": "explain — beginner Python loop",
+      "endpoint": "POST /api/v1/analyze",
+      "body": {
+        "code": "for i in range(10):\n    print(i)",
+        "language": "python",
+        "action": "explain",
+        "experience_level": "beginner",
+        "user_id": "dev-001",
+        "context": "Learning Python basics"
+      }
+    },
+    {
+      "name": "debug — ZeroDivisionError",
+      "endpoint": "POST /api/v1/analyze",
+      "body": {
+        "code": "def divide(a, b):\n    return a / b\n\ndef average(numbers):\n    total = sum(numbers)\n    return divide(total, len(numbers))\n\nprint(average([]))",
+        "language": "python",
+        "action": "debug",
+        "experience_level": "intermediate",
+        "user_id": "dev-001",
+        "context": "Getting ZeroDivisionError when list is empty"
+      }
+    },
+    {
+      "name": "improve — refactor list comprehension",
+      "endpoint": "POST /api/v1/analyze",
+      "body": {
+        "code": "def f(x):\n    r=[]\n    for i in range(len(x)):\n        if x[i]%2==0:\n            r.append(x[i]*2)\n        else:\n            r.append(x[i])\n    return r",
+        "language": "python",
+        "action": "improve",
+        "experience_level": "advanced",
+        "user_id": "dev-002"
+      }
+    },
+    {
+      "name": "best_practices — Java class",
+      "endpoint": "POST /api/v1/analyze",
+      "body": {
+        "code": "public class User {\n    public String name;\n    public int age;\n\n    public User(String name, int age) {\n        this.name = name;\n        this.age = age;\n    }\n}",
+        "language": "java",
+        "action": "best_practices",
+        "experience_level": "intermediate"
+      }
+    },
+    {
+      "name": "full_review — TypeScript async",
+      "endpoint": "POST /api/v1/analyze",
+      "body": {
+        "code": "async function fetchUser(id: string) {\n  const res = await fetch(`/api/users/${id}`);\n  return res.json();\n}",
+        "language": "typescript",
+        "action": "full_review",
+        "experience_level": "intermediate",
+        "context": "Express.js REST API"
+      }
+    }
+  ],
+  "file_requests": [
+    {
+      "name": "file upload — debug buggy_divide.py",
+      "endpoint": "POST /api/v1/analyze/file",
+      "file": "examples/samples/buggy_divide.py",
+      "form_fields": {
+        "action": "debug",
+        "experience_level": "beginner",
+        "user_id": "dev-001",
+        "context": "App crashes on empty input list"
+      }
+    },
+    {
+      "name": "file upload — improve messy_loop.py",
+      "endpoint": "POST /api/v1/analyze/file",
+      "file": "examples/samples/messy_loop.py",
+      "form_fields": {
+        "action": "improve",
+        "experience_level": "intermediate",
+        "user_id": "dev-002"
+      }
+    },
+    {
+      "name": "file upload — explain greet.js (auto-detect language)",
+      "endpoint": "POST /api/v1/analyze/file",
+      "file": "examples/samples/greet.js",
+      "form_fields": {
+        "action": "explain",
+        "experience_level": "beginner"
+      }
+    }
+  ],
+  "feedback_request": {
+    "name": "submit feedback",
+    "endpoint": "POST /api/v1/feedback",
+    "body": {
+      "user_id": "dev-001",
+      "rating": 5,
+      "helpful": true,
+      "preferred_style": "concise",
+      "comment": "Debug suggestion was very helpful"
+    }
+  },
+  "profile_request": {
+    "name": "get user profile",
+    "endpoint": "GET /api/v1/profile/dev-001"
+  }
+}

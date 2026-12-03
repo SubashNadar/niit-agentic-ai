@@ -1,0 +1,165 @@
+# Code Mentor API examples — use with VS Code REST Client or similar
+# Start server: uv run uvicorn app.main:app --reload --port 8000
+
+@baseUrl = http://127.0.0.1:8000
+
+### Health check
+GET {{baseUrl}}/health
+
+### ---------------------------------------------------------------------------
+### TEXT INPUT — POST /api/v1/analyze (application/json)
+### ---------------------------------------------------------------------------
+
+### Explain — beginner Python loop
+POST {{baseUrl}}/api/v1/analyze
+Content-Type: application/json
+
+{
+  "code": "for i in range(10):\n    print(i)",
+  "language": "python",
+  "action": "explain",
+  "experience_level": "beginner",
+  "user_id": "dev-001",
+  "context": "Learning Python basics"
+}
+
+### Debug — ZeroDivisionError
+POST {{baseUrl}}/api/v1/analyze
+Content-Type: application/json
+
+{
+  "code": "def divide(a, b):\n    return a / b\n\ndef average(numbers):\n    total = sum(numbers)\n    return divide(total, len(numbers))\n\nprint(average([]))",
+  "language": "python",
+  "action": "debug",
+  "experience_level": "intermediate",
+  "user_id": "dev-001",
+  "context": "Getting ZeroDivisionError when list is empty"
+}
+
+### Improve — refactor messy loop
+POST {{baseUrl}}/api/v1/analyze
+Content-Type: application/json
+
+{
+  "code": "def f(x):\n    r=[]\n    for i in range(len(x)):\n        if x[i]%2==0:\n            r.append(x[i]*2)\n        else:\n            r.append(x[i])\n    return r",
+  "language": "python",
+  "action": "improve",
+  "experience_level": "advanced",
+  "user_id": "dev-002"
+}
+
+### Best practices — Java
+POST {{baseUrl}}/api/v1/analyze
+Content-Type: application/json
+
+{
+  "code": "public class User {\n    public String name;\n    public int age;\n\n    public User(String name, int age) {\n        this.name = name;\n        this.age = age;\n    }\n}",
+  "language": "java",
+  "action": "best_practices",
+  "experience_level": "intermediate"
+}
+
+### Full review — TypeScript
+POST {{baseUrl}}/api/v1/analyze
+Content-Type: application/json
+
+{
+  "code": "async function fetchUser(id: string) {\n  const res = await fetch(`/api/users/${id}`);\n  return res.json();\n}",
+  "language": "typescript",
+  "action": "full_review",
+  "experience_level": "intermediate",
+  "context": "Express.js REST API"
+}
+
+### ---------------------------------------------------------------------------
+### FILE INPUT — POST /api/v1/analyze/file (multipart/form-data)
+### Upload files from examples/samples/
+### ---------------------------------------------------------------------------
+
+### File — debug buggy_divide.py
+POST {{baseUrl}}/api/v1/analyze/file
+Content-Type: multipart/form-data; boundary=----Boundary
+
+------Boundary
+Content-Disposition: form-data; name="file"; filename="buggy_divide.py"
+Content-Type: text/plain
+
+< ./samples/buggy_divide.py
+------Boundary
+Content-Disposition: form-data; name="action"
+
+debug
+------Boundary
+Content-Disposition: form-data; name="experience_level"
+
+beginner
+------Boundary
+Content-Disposition: form-data; name="user_id"
+
+dev-001
+------Boundary
+Content-Disposition: form-data; name="context"
+
+App crashes on empty input list
+------Boundary--
+
+### File — improve messy_loop.py
+POST {{baseUrl}}/api/v1/analyze/file
+Content-Type: multipart/form-data; boundary=----Boundary
+
+------Boundary
+Content-Disposition: form-data; name="file"; filename="messy_loop.py"
+Content-Type: text/plain
+
+< ./samples/messy_loop.py
+------Boundary
+Content-Disposition: form-data; name="action"
+
+improve
+------Boundary
+Content-Disposition: form-data; name="experience_level"
+
+intermediate
+------Boundary
+Content-Disposition: form-data; name="user_id"
+
+dev-002
+------Boundary--
+
+### File — explain greet.js (language auto-detected from extension)
+POST {{baseUrl}}/api/v1/analyze/file
+Content-Type: multipart/form-data; boundary=----Boundary
+
+------Boundary
+Content-Disposition: form-data; name="file"; filename="greet.js"
+Content-Type: text/plain
+
+< ./samples/greet.js
+------Boundary
+Content-Disposition: form-data; name="action"
+
+explain
+------Boundary
+Content-Disposition: form-data; name="experience_level"
+
+beginner
+------Boundary--
+
+### ---------------------------------------------------------------------------
+### FEEDBACK & PROFILE
+### ---------------------------------------------------------------------------
+
+### Submit feedback
+POST {{baseUrl}}/api/v1/feedback
+Content-Type: application/json
+
+{
+  "user_id": "dev-001",
+  "rating": 5,
+  "helpful": true,
+  "preferred_style": "concise",
+  "comment": "Debug suggestion was very helpful"
+}
+
+### Get user profile
+GET {{baseUrl}}/api/v1/profile/dev-001
