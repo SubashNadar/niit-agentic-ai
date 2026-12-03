@@ -1,0 +1,26 @@
+[project]
+name = "travel-bot-5"
+version = "0.1.0"
+description = "Travel & Trip Planner Agent with short-term memory via LCEL"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi==0.121.0",
+    "uvicorn[standard]==0.38.0",
+    "python-dotenv==1.2.1",
+    "langchain==1.0.0",
+    "langchain-openai==1.0.0",
+    "typing-extensions==4.15.0",
+    "requests==2.32.5",
+]
+
+[project.scripts]
+memory-demo = "travel_planner.memory_demo:main"
+stateful-agent = "travel_planner.stateful_agent:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/travel_planner"]
