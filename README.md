@@ -4,6 +4,8 @@ Every project I built during the NIIT StackRoute **Building Agentic AI Systems**
 the course GitLab with its commit history. Four courses, from Python foundations to multi-agent systems, each ending
 in a capstone and a presentation.
 
+**What I learned, course by course: [niit-agentic-ai-learning.md](niit-agentic-ai-learning.md)**
+
 My final capstone, **[Nya-AI](https://nya-ai-web.vercel.app)** (cited answers from Indian criminal law, LangGraph +
 LlamaIndex + Langfuse), lives in its own repository.
 
