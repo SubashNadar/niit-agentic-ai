@@ -1,0 +1,44 @@
+# Local full-stack run: Postgres + API + web.
+#   docker compose up --build
+# Set secrets in .env (see .env.example). Leave STRIPE_* empty to run without payments.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: planpulse
+      POSTGRES_USER: planpulse
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-planpulse-local}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U planpulse -d planpulse"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      DATABASE_URL: postgresql+psycopg://planpulse:${POSTGRES_PASSWORD:-planpulse-local}@db:5432/planpulse
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:8080}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+    ports:
+      - "8000:8000"
+
+  web:
+    build:
+      context: ./web
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
+    depends_on:
+      - api
+    ports:
+      - "8080:80"
+
+volumes:
+  pgdata:
