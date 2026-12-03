@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+package ollama;
+
+// Service definition for local Ollama LLM interaction
+service OllamaService {
+  rpc GenerateExplanation (OllamaRequest) returns (OllamaResponse);
+}
+
+// Request payload matching what our LLM expects
+message OllamaRequest {
+  string system_prompt = 1;
+  string user_prompt = 2;
+  string model_name = 3;
+}
+
+// Response containing the markdown explanation text
+message OllamaResponse {
+  string explanation = 1;
+  bool   success      = 2;   
+  string error_message = 3;
+}
