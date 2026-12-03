@@ -1,0 +1,19 @@
+model_list:
+  # Simple Tier model (Ollama)
+  - model_name: simple-agent
+    litellm_params:
+      model: ollama/gemma3:1b
+      api_base: "http://localhost:11434"
+      drop_params: true   # optional, per-model safety net
+
+  # Complex Tier model (Azure OpenAI)
+  - model_name: complex-agent
+    litellm_params:
+      model: azure/gpt-5-mini
+      api_base: os.environ/AZURE_OPENAI_API_BASE
+      api_key: os.environ/AZURE_OPENAI_API_KEY
+      api_version: os.environ/AZURE_OPENAI_API_VERSION
+
+litellm_settings:
+  drop_params: true
+  # default_model: complex-agent
