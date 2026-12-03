@@ -1,0 +1,51 @@
+:root {
+  --primary-color: #6366f1;
+  --primary-hover: #4f46e5;
+  --bg-gradient-start: #e0eafc;
+  --bg-gradient-end: #cfdef3;
+  --chat-bg: rgba(255, 255, 255, 0.7);
+  --chat-border: rgba(255, 255, 255, 0.4);
+  --text-main: #1e293b;
+  --text-muted: #64748b;
+  --user-msg-bg: linear-gradient(135deg, #6366f1, #8b5cf6);
+  --user-msg-text: #ffffff;
+  --agent-msg-bg: rgba(255, 255, 255, 0.9);
+  --agent-msg-text: #334155;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg-gradient-start: #0f172a;
+    --bg-gradient-end: #1e293b;
+    --chat-bg: rgba(30, 41, 59, 0.7);
+    --chat-border: rgba(255, 255, 255, 0.1);
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+    --user-msg-bg: linear-gradient(135deg, #4f46e5, #7c3aed);
+    --user-msg-text: #ffffff;
+    --agent-msg-bg: rgba(51, 65, 85, 0.9);
+    --agent-msg-text: #f1f5f9;
+  }
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background: linear-gradient(135deg, var(--bg-gradient-start), var(--bg-gradient-end));
+  color: var(--text-main);
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: 'Outfit', system-ui, -apple-system, sans-serif;
+}
